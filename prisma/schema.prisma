@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CASHIER
+  BARISTA
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+}
+
+enum OrderSource {
+  POS
+  ONLINE
+}
+
+enum PaymentMethod {
+  CASH
+  QRIS
+  TRANSFER
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum DiscountType {
+  NONE
+  FIXED
+  PERCENT
+}
+
+enum ExpenseSource {
+  CASH_DRAWER
+  TRANSFER
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          UserRole       @default(ADMIN)
+  isActive      Boolean        @default(true)
+  orders        Order[]        @relation("CashierOrders")
+  expenses      Expense[]      @relation("ExpenseRecorder")
+  shiftClosings ShiftClosing[] @relation("ShiftCloser")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("users")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?   @db.Text
+  sortOrder   Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("categories")
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String?     @db.Text
+  price       Int
+  stock       Int         @default(0)
+  image       String?     @db.Text
+  variants    Json?
+  isAvailable Boolean     @default(true)
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([categoryId])
+  @@index([isAvailable, stock])
+  @@map("products")
+}
+
+model Order {
+  id             String        @id @default(cuid())
+  orderCode      String        @unique
+  customerName   String
+  tableOrAddress String?
+  orderType      OrderType     @default(DINE_IN)
+  source         OrderSource   @default(POS)
+  subtotalAmount Int           @default(0)
+  discountType   DiscountType  @default(NONE)
+  discountValue  Int           @default(0)
+  discountAmount Int           @default(0)
+  totalAmount    Int
+  paymentMethod  PaymentMethod @default(CASH)
+  paymentStatus  PaymentStatus @default(PAID)
+  orderStatus    OrderStatus   @default(PENDING)
+  notes          String?       @db.Text
+  cashierId      String?
+  cashier        User?         @relation("CashierOrders", fields: [cashierId], references: [id], onDelete: SetNull)
+  items          OrderItem[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([orderStatus])
+  @@index([paymentStatus])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String
+  variant     String?
+  quantity    Int
+  unitPrice   Int
+  subtotal    Int
+  notes       String?  @db.Text
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Expense {
+  id           String        @id @default(cuid())
+  title        String
+  amount       Int
+  source       ExpenseSource @default(CASH_DRAWER)
+  notes        String?       @db.Text
+  recordedById String?
+  recordedBy   User?         @relation("ExpenseRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+
+  @@index([createdAt])
+  @@map("expenses")
+}
+
+model ShiftClosing {
+  id            String   @id @default(cuid())
+  openingCash   Int      @default(0)
+  cashSales     Int      @default(0)
+  qrisSales     Int      @default(0)
+  transferSales Int      @default(0)
+  totalSales    Int      @default(0)
+  totalDiscount Int      @default(0)
+  cashExpenses  Int      @default(0)
+  otherExpenses Int      @default(0)
+  expectedCash  Int      @default(0)
+  actualCash    Int      @default(0)
+  difference    Int      @default(0)
+  ordersCount   Int      @default(0)
+  notes         String?  @db.Text
+  closedById    String?
+  closedBy      User?    @relation("ShiftCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  periodStart   DateTime
+  closedAt      DateTime @default(now())
+
+  @@index([closedAt])
+  @@map("shift_closings")
+}
