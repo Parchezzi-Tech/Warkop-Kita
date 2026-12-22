@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CmsHighlight, DEFAULT_CMS_CONTENT } from "@/lib/cms";
+import ImageUploadField from "@/components/ui/ImageUploadField";
 
 export default function AdminCmsPage() {
   const [loading, setLoading] = useState(true);
@@ -303,20 +304,13 @@ export default function AdminCmsPage() {
                 </p>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-fg-secondary">
-                  Link Foto Hero Cadangan
-                </label>
-                <input
-                  type="url"
+              <div className="md:col-span-2">
+                <ImageUploadField
+                  label="Foto Hero Cadangan (Upload dari PC/HP atau Link)"
                   value={heroImageUrl}
-                  onChange={(e) => setHeroImageUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="admin-input font-mono text-xs"
+                  onChange={setHeroImageUrl}
+                  helperText="Tampil di sebelah kanan halaman utama bila link Scene 3D Spline dikosongkan."
                 />
-                <p className="mt-1 text-[11px] text-fg-muted">
-                  Tampil jika link 3D Spline dikosongkan.
-                </p>
               </div>
             </div>
           </div>

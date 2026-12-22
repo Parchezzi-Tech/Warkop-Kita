@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { OrderSource, OrderStatus, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { computeDiscountAmount, createOrderSchema } from "@/lib/validators";
-import { generateOrderCode } from "@/lib/format";
+import { formatIDR, generateOrderCode } from "@/lib/format";
 
 class InsufficientStockError extends Error {
   status = 400;
@@ -195,6 +196,7 @@ export async function POST(request: Request) {
           variant: item.variant || null,
           quantity: item.quantity,
           unitPrice: product.price,
+          unitCost: product.costPrice,
           subtotal,
           notes: item.notes || null,
         };
@@ -232,6 +234,29 @@ export async function POST(request: Request) {
         },
       });
     });
+
+    await recordAuditLog({
+      action: "ORDER_CREATED",
+      entityType: "Order",
+      entityId: order.id,
+      summary: `Pesanan baru ${order.orderCode} (${order.customerName}, ${formatIDR(order.totalAmount)}, ${order.paymentStatus === "PAID" ? "Lunas" : "Bayar Nanti"})`,
+      session,
+    });
+
+    if (order.discountAmount > 0) {
+      await recordAuditLog({
+        action: "ORDER_DISCOUNT",
+        entityType: "Order",
+        entityId: order.id,
+        summary: `Diskon ${formatIDR(order.discountAmount)} pada pesanan ${order.orderCode} (${order.customerName})`,
+        metadata: {
+          discountType: order.discountType,
+          discountValue: order.discountValue,
+          discountAmount: order.discountAmount,
+        },
+        session,
+      });
+    }
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {

@@ -340,3 +340,101 @@ export function printShiftClosingReport(
 
   printHtmlInHiddenIframe(html);
 }
+
+/**
+ * Mencetak Tiket Dapur / Barista (58mm/80mm) TANPA harga — font besar agar cepat dibaca saat ramai.
+ */
+export function printKitchenTicket(
+  order: PrintableOrder,
+  paperSize: PaperSize = getSavedPaperSize()
+): void {
+  const isSmall = paperSize === "58mm";
+  const contentWidth = isSmall ? "48mm" : "72mm";
+
+  const serviceLabel = `${ORDER_TYPE_LABELS[order.orderType] || order.orderType}${
+    order.tableOrAddress ? ` — ${order.tableOrAddress}` : ""
+  }`;
+
+  const itemsHtml = order.items
+    .map(
+      (item) => `
+      <div class="k-item">
+        <div class="k-title">${item.quantity}x ${escapeHtml(item.productName)}</div>
+        ${item.variant ? `<div class="k-variant">Pilihan: ${escapeHtml(item.variant)}</div>` : ""}
+        ${item.notes ? `<div class="k-note">CATATAN: ${escapeHtml(item.notes)}</div>` : ""}
+      </div>
+    `
+    )
+    .join("");
+
+  const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Tiket Dapur ${escapeHtml(order.orderCode)}</title>
+  <style>
+    @page { size: ${paperSize} auto; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: #ffffff;
+      color: #000000;
+      font-family: "Courier New", Courier, monospace;
+      width: ${contentWidth};
+      line-height: 1.3;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .ticket { width: ${contentWidth}; padding: 3mm 2mm 10mm 2mm; }
+    .banner {
+      text-align: center;
+      font-size: ${isSmall ? "13px" : "15px"};
+      font-weight: 700;
+      border-top: 2px solid #000;
+      border-bottom: 2px solid #000;
+      padding: 4px 0;
+      letter-spacing: 1px;
+    }
+    .meta {
+      margin: 6px 0;
+      font-size: ${isSmall ? "11px" : "12px"};
+    }
+    .meta-strong {
+      font-size: ${isSmall ? "13px" : "14px"};
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .divider { border-top: 1px dashed #000; margin: 6px 0; }
+    .k-item { margin: 7px 0; padding-bottom: 5px; border-bottom: 1px dotted #000; }
+    .k-title { font-size: ${isSmall ? "13px" : "15px"}; font-weight: 700; }
+    .k-variant { font-size: ${isSmall ? "11px" : "12px"}; margin-top: 2px; }
+    .k-note {
+      font-size: ${isSmall ? "11px" : "12px"};
+      font-weight: 700;
+      margin-top: 3px;
+      padding: 2px 4px;
+      border: 1px solid #000;
+    }
+    .order-note {
+      margin-top: 6px;
+      font-size: ${isSmall ? "11px" : "12px"};
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="ticket">
+    <div class="banner">TIKET DAPUR / BARISTA</div>
+    <div class="meta">
+      <div>${escapeHtml(order.orderCode)} · ${escapeHtml(formatDateTime(order.createdAt))}</div>
+      <div class="meta-strong">${escapeHtml(serviceLabel)}</div>
+      <div>Pembeli: <strong>${escapeHtml(order.customerName)}</strong></div>
+    </div>
+    <div class="divider"></div>
+    ${itemsHtml}
+    ${order.notes ? `<div class="order-note">NOTE PESANAN: ${escapeHtml(order.notes)}</div>` : ""}
+  </div>
+</body>
+</html>`;
+
+  printHtmlInHiddenIframe(html);
+}

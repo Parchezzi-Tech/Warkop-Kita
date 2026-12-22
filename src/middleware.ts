@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, verifyAdminToken } from "@/lib/jwt";
 
-// Halaman khusus Admin Sistem (CMS Website, Lokasi/Kontak, Kelola Akun)
+// Halaman khusus Admin Sistem (CMS Website, Lokasi/Kontak, Log Sistem, Kelola Akun)
 function isSystemAdminOnlyPage(pathname: string): boolean {
   return (
     pathname.startsWith("/admin/cms") ||
     pathname.startsWith("/admin/settings") ||
+    pathname.startsWith("/admin/system-logs") ||
     pathname.startsWith("/admin/users")
   );
 }
@@ -24,6 +25,9 @@ function isSystemAdminOnlyApi(pathname: string): boolean {
 function isManagementApi(pathname: string, method: string): boolean {
   if (pathname.startsWith("/api/admin/overview")) return true;
   if (pathname.startsWith("/api/admin/reports")) return true;
+  if (pathname.startsWith("/api/admin/audit")) return true;
+  if (pathname.startsWith("/api/admin/messages")) return true;
+  if (pathname.startsWith("/api/admin/upload")) return true;
 
   if (
     (pathname.startsWith("/api/admin/products") ||

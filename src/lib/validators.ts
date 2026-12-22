@@ -20,6 +20,12 @@ export const productCreateSchema = z.object({
     .number()
     .int("Harga harus bilangan bulat")
     .min(500, "Harga minimal Rp 500"),
+  costPrice: z.coerce
+    .number()
+    .int("Harga modal harus bilangan bulat")
+    .min(0, "Harga modal tidak boleh negatif")
+    .optional()
+    .default(0),
   stock: z.coerce.number().int("Stok harus bilangan bulat").min(0, "Stok tidak boleh negatif"),
   image: z
     .string()
@@ -69,9 +75,40 @@ export const updateOrderSchema = z.object({
     .optional(),
   paymentStatus: z.enum(["UNPAID", "PAID", "REFUNDED"]).optional(),
   paymentMethod: z.enum(["CASH", "QRIS", "TRANSFER"]).optional(),
+  orderType: z.enum(["DINE_IN", "TAKEAWAY"]).optional(),
+  tableOrAddress: z.string().trim().max(200).optional().nullable(),
   discountType: z.enum(["NONE", "FIXED", "PERCENT"]).optional(),
   discountValue: z.coerce.number().int().min(0).optional(),
   notes: z.string().trim().max(500).optional().nullable(),
+});
+
+export const splitOrderSchema = z.object({
+  customerName: z.string().trim().min(1, "Nama pembeli wajib diisi").max(100),
+  tableOrAddress: z.string().trim().max(200).optional().nullable(),
+  payNow: z.boolean().default(true),
+  paymentMethod: z.enum(["CASH", "QRIS", "TRANSFER"]).default("CASH"),
+  discountType: z.enum(["NONE", "FIXED", "PERCENT"]).optional().default("NONE"),
+  discountValue: z.coerce.number().int().min(0).optional().default(0),
+  splitItems: z
+    .array(
+      z.object({
+        orderItemId: z.string().min(1),
+        quantity: z.coerce.number().int().min(1),
+      })
+    )
+    .min(1, "Pilih minimal 1 item untuk dipisah"),
+});
+
+export const contactMessageCreateSchema = z.object({
+  name: z.string().trim().min(2, "Nama minimal 2 karakter").max(100),
+  contact: z.string().trim().min(4, "No. WhatsApp atau email wajib diisi").max(120),
+  topic: z.string().trim().min(2).max(120),
+  message: z.string().trim().min(4, "Pesan minimal 4 karakter").max(1500),
+});
+
+export const contactMessageUpdateSchema = z.object({
+  status: z.enum(["UNREAD", "REPLIED", "ARCHIVED"]).optional(),
+  replyNotes: z.string().trim().max(500).optional().nullable(),
 });
 
 export const expenseCreateSchema = z.object({

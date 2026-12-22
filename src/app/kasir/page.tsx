@@ -34,10 +34,12 @@ import KasirDrawer, {
   KasirOrderRecord,
 } from "@/components/kasir/KasirDrawer";
 import SettleBillModal from "@/components/kasir/SettleBillModal";
+import SplitBillModal from "@/components/kasir/SplitBillModal";
 import { formatIDR } from "@/lib/format";
 import {
   getAutoPrintSetting,
   getSavedPaperSize,
+  printKitchenTicket,
   printThermalReceipt,
   saveAutoPrintSetting,
 } from "@/lib/print";
@@ -134,6 +136,7 @@ export default function DedicatedKasirPage() {
   const [settleTarget, setSettleTarget] = useState<KasirOrderRecord | null>(
     null
   );
+  const [splitTarget, setSplitTarget] = useState<KasirOrderRecord | null>(null);
   const [receiptOrder, setReceiptOrder] = useState<ReceiptOrder | null>(null);
   const [receiptCashReceived, setReceiptCashReceived] = useState<number | null>(
     null
@@ -525,6 +528,17 @@ export default function DedicatedKasirPage() {
     });
     if (res.ok) {
       await Promise.all([loadOrders(), loadCatalog(true)]);
+    }
+  }
+
+  async function handleMoveTable(orderId: string, newTable: string) {
+    const res = await fetch(`/api/admin/orders/${orderId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tableOrAddress: newTable }),
+    });
+    if (res.ok) {
+      await loadOrders();
     }
   }
 
@@ -1285,7 +1299,30 @@ export default function DedicatedKasirPage() {
           setCart([]);
         }}
         onSettleOrder={(order) => setSettleTarget(order)}
+        onSplitOrder={(order) => setSplitTarget(order)}
+        onMoveTable={handleMoveTable}
         onPrintOrder={(order) => triggerReceiptDisplay(order, null, false)}
+        onPrintKitchen={(order) =>
+          printKitchenTicket(order, getSavedPaperSize())
+        }
+      />
+
+      {/* Modal Pisah Tagihan (Split Bill) */}
+      <SplitBillModal
+        order={splitTarget}
+        onClose={() => setSplitTarget(null)}
+        onSplitSuccess={(splitOrder, cashVal, paidNow) => {
+          setSplitTarget(null);
+          loadOrders();
+          if (paidNow) {
+            triggerReceiptDisplay(splitOrder, cashVal, true);
+          } else {
+            setInfoBanner(
+              `Tagihan berhasil dipisah menjadi ${splitOrder.orderCode} (${splitOrder.customerName}).`
+            );
+            setTimeout(() => setInfoBanner(null), 5000);
+          }
+        }}
       />
 
       {/* Modal Pelunasan Tagihan Meja (Open Bill) */}

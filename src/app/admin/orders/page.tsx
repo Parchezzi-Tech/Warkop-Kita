@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
+  ChefHat,
   ClipboardList,
   Clock,
   Flame,
@@ -14,6 +15,7 @@ import {
 import ThermalReceiptModal, {
   ReceiptOrder,
 } from "@/components/admin/ThermalReceiptModal";
+import { getSavedPaperSize, printKitchenTicket } from "@/lib/print";
 import {
   formatDateTime,
   formatIDR,
@@ -414,9 +416,20 @@ export default function AdminOrdersPage() {
 
                       <button
                         type="button"
+                        onClick={() =>
+                          printKitchenTicket(order, getSavedPaperSize())
+                        }
+                        className="admin-btn-secondary p-2"
+                        title="Cetak tiket dapur (tanpa harga)"
+                      >
+                        <ChefHat className="h-3.5 w-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setPrintOrder(order)}
                         className="admin-btn-secondary p-2"
-                        title="Cetak struk"
+                        title="Cetak struk pembeli"
                       >
                         <Printer className="h-3.5 w-3.5" />
                       </button>

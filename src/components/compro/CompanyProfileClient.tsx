@@ -68,6 +68,8 @@ export default function CompanyProfileClient({
   const [contactPhone, setContactPhone] = useState("");
   const [contactTopic, setContactTopic] = useState(CONTACT_TOPICS[0]);
   const [contactMessage, setContactMessage] = useState("");
+  const [contactSubmitting, setContactSubmitting] = useState(false);
+  const [contactError, setContactError] = useState<string | null>(null);
   const [contactSubmitted, setContactSubmitted] = useState(false);
 
   useEffect(() => {
@@ -117,9 +119,33 @@ export default function CompanyProfileClient({
     };
   }, []);
 
-  function handleContactSubmit(e: React.FormEvent) {
+  async function handleContactSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setContactSubmitted(true);
+    setContactError(null);
+    setContactSubmitting(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: contactName.trim(),
+          contact: contactPhone.trim(),
+          topic: contactTopic,
+          message: contactMessage.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal mengirim pesan.");
+      }
+      setContactSubmitted(true);
+    } catch (err) {
+      setContactError(
+        err instanceof Error ? err.message : "Gagal mengirim pesan."
+      );
+    } finally {
+      setContactSubmitting(false);
+    }
   }
 
   function buildWhatsAppUrl(): string {
@@ -506,6 +532,12 @@ export default function CompanyProfileClient({
                       </p>
                     </div>
 
+                    {contactError && (
+                      <div className="rounded-md border border-rose-500/30 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                        {contactError}
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label
@@ -587,10 +619,13 @@ export default function CompanyProfileClient({
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-2 rounded-md bg-ink px-5 py-2.5 text-sm font-medium text-stonebg transition-colors hover:bg-ink/85"
+                        disabled={contactSubmitting}
+                        className="inline-flex items-center gap-2 rounded-md bg-ink px-5 py-2.5 text-sm font-medium text-stonebg transition-colors hover:bg-ink/85 disabled:opacity-50"
                       >
                         <Send className="h-4 w-4" />
-                        <span>Kirim Pesan</span>
+                        <span>
+                          {contactSubmitting ? "Mengirim..." : "Kirim Pesan"}
+                        </span>
                       </button>
                       <a
                         href={buildWhatsAppUrl()}

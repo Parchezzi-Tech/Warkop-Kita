@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createAdminSessionCookie, verifyPassword } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { loginSchema } from "@/lib/validators";
 
 export async function POST(request: Request) {
@@ -44,6 +45,14 @@ export async function POST(request: Request) {
       email: user.email,
       name: user.name,
       role: user.role,
+    });
+
+    await recordAuditLog({
+      action: "USER_LOGIN",
+      entityType: "User",
+      entityId: user.id,
+      summary: `Berhasil masuk ke sistem (${user.email} · ${user.role})`,
+      actorNameOverride: user.name,
     });
 
     return NextResponse.json({

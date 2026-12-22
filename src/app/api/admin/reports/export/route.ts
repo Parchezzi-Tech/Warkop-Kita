@@ -109,6 +109,7 @@ export async function GET(request: Request) {
     let grossSales = 0;
     let totalDiscount = 0;
     let netSales = 0;
+    let totalCogs = 0;
     let cashSales = 0;
     let qrisSales = 0;
     let transferSales = 0;
@@ -116,7 +117,7 @@ export async function GET(request: Request) {
 
     const menuMap = new Map<
       string,
-      { name: string; quantity: number; revenue: number }
+      { name: string; quantity: number; revenue: number; cost: number; profit: number }
     >();
 
     for (const o of orders) {
@@ -134,13 +135,19 @@ export async function GET(request: Request) {
       else transferSales += o.totalAmount;
 
       for (const item of o.items) {
+        const itemCost = (item.unitCost || 0) * item.quantity;
+        totalCogs += itemCost;
         const cur = menuMap.get(item.productName) || {
           name: item.productName,
           quantity: 0,
           revenue: 0,
+          cost: 0,
+          profit: 0,
         };
         cur.quantity += item.quantity;
         cur.revenue += item.subtotal;
+        cur.cost += itemCost;
+        cur.profit += item.subtotal - itemCost;
         menuMap.set(item.productName, cur);
       }
     }
@@ -216,8 +223,10 @@ export async function GET(request: Request) {
       { label: "Omzet Kotor (Sebelum Diskon)", value: grossSales, isCurrency: true },
       { label: "Total Diskon", value: totalDiscount, isCurrency: true },
       { label: "Total Penjualan Bersih", value: { formula: "B6-B7" }, isCurrency: true, bold: true },
-      { label: "Total Pengeluaran", value: totalExpenses, isCurrency: true, highlight: "FFDC2626" },
-      { label: "KEUNTUNGAN BERSIH", value: { formula: "B8-B9" }, isCurrency: true, bold: true, highlight: "FF059669" },
+      { label: "Total Modal Menu (HPP)", value: totalCogs, isCurrency: true, highlight: "FFD97706" },
+      { label: "Laba Kotor (Penjualan - HPP)", value: { formula: "B8-B9" }, isCurrency: true, bold: true },
+      { label: "Total Pengeluaran Operasional", value: totalExpenses, isCurrency: true, highlight: "FFDC2626" },
+      { label: "KEUNTUNGAN BERSIH", value: { formula: "B10-B11" }, isCurrency: true, bold: true, highlight: "FF059669" },
     ];
 
     finRows.forEach((item, idx) => {
@@ -246,7 +255,7 @@ export async function GET(request: Request) {
     });
 
     // Left second table: Rincian Pembayaran
-    const payHeader = summarySheet.getRow(12);
+    const payHeader = summarySheet.getRow(14);
     payHeader.getCell(1).value = "RINCIAN PEMBAYARAN";
     payHeader.getCell(2).value = "TOTAL";
     for (const col of [1, 2]) {
@@ -264,7 +273,7 @@ export async function GET(request: Request) {
       { label: "Belum Bayar (Open Bill)", value: unpaidAmount },
     ];
     payRows.forEach((p, idx) => {
-      const r = summarySheet.getRow(13 + idx);
+      const r = summarySheet.getRow(15 + idx);
       r.height = 21;
       const c1 = r.getCell(1);
       const c2 = r.getCell(2);
@@ -576,20 +585,29 @@ export async function GET(request: Request) {
 
     topSheet.columns = [
       { key: "rank", width: 10 },
-      { key: "name", width: 38 },
-      { key: "qty", width: 16 },
-      { key: "revenue", width: 22 },
+      { key: "name", width: 34 },
+      { key: "qty", width: 15 },
+      { key: "revenue", width: 20 },
+      { key: "cost", width: 20 },
+      { key: "profit", width: 20 },
     ];
 
-    topSheet.mergeCells("A1:D1");
+    topSheet.mergeCells("A1:F1");
     const tTitle = topSheet.getCell("A1");
-    tTitle.value = `PERINGKAT MENU TERLARIS WARKOP KITA (${rangeLabel.toUpperCase()})`;
+    tTitle.value = `PERINGKAT MENU TERLARIS & MARGIN WARKOP KITA (${rangeLabel.toUpperCase()})`;
     tTitle.font = { name: "Calibri", size: 13, bold: true, color: { argb: "FF18181B" } };
     tTitle.alignment = { vertical: "middle" };
     topSheet.getRow(1).height = 26;
 
     const tHeader = topSheet.getRow(3);
-    tHeader.values = ["Peringkat", "Nama Menu", "Jumlah Terjual", "Total Omzet"];
+    tHeader.values = [
+      "Peringkat",
+      "Nama Menu",
+      "Jumlah Terjual",
+      "Total Omzet",
+      "Total Modal (HPP)",
+      "Laba Kotor",
+    ];
     styleHeaderRow(tHeader);
 
     topProducts.forEach((p, idx) => {
@@ -598,6 +616,8 @@ export async function GET(request: Request) {
         name: p.name,
         qty: p.quantity,
         revenue: p.revenue,
+        cost: p.cost,
+        profit: p.profit,
       });
       row.height = 22;
       row.eachCell((cell, colNum) => {
@@ -616,6 +636,14 @@ export async function GET(request: Request) {
         }
       });
       row.getCell(4).numFmt = IDR_FORMAT;
+      row.getCell(5).numFmt = IDR_FORMAT;
+      row.getCell(6).numFmt = IDR_FORMAT;
+      row.getCell(6).font = {
+        name: "Calibri",
+        size: 10.5,
+        bold: true,
+        color: { argb: "FF047857" },
+      };
     });
 
     if (topProducts.length > 0) {
@@ -625,11 +653,17 @@ export async function GET(request: Request) {
         name: "TOTAL",
         qty: { formula: `SUM(C4:C${lastTopRow})` },
         revenue: { formula: `SUM(D4:D${lastTopRow})` },
+        cost: { formula: `SUM(E4:E${lastTopRow})` },
+        profit: { formula: `SUM(F4:F${lastTopRow})` },
       });
       styleTotalRow(totTop);
       totTop.getCell(3).alignment = { vertical: "middle", horizontal: "right" };
       totTop.getCell(4).alignment = { vertical: "middle", horizontal: "right" };
+      totTop.getCell(5).alignment = { vertical: "middle", horizontal: "right" };
+      totTop.getCell(6).alignment = { vertical: "middle", horizontal: "right" };
       totTop.getCell(4).numFmt = IDR_FORMAT;
+      totTop.getCell(5).numFmt = IDR_FORMAT;
+      totTop.getCell(6).numFmt = IDR_FORMAT;
     }
 
     const arrayBuffer = await wb.xlsx.writeBuffer();

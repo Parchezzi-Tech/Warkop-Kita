@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog, AuditActionType } from "@/lib/audit";
 import { computeDiscountAmount, updateOrderSchema } from "@/lib/validators";
+import {
+  formatIDR,
+  ORDER_STATUS_META,
+  PAYMENT_METHOD_LABELS,
+} from "@/lib/format";
 
 export async function GET(
   _request: Request,
@@ -49,6 +56,9 @@ export async function PATCH(
       );
     }
 
+    const session = await getAdminSession();
+    const auditEvents: Array<{ action: AuditActionType; summary: string }> = [];
+
     const updatedOrder = await prisma.$transaction(async (tx) => {
       const existing = await tx.order.findUnique({
         where: { id },
@@ -70,11 +80,27 @@ export async function PATCH(
             });
           }
         }
+        auditEvents.push({
+          action: "ORDER_CANCELLED",
+          summary: `Membatalkan pesanan ${existing.orderCode} (${existing.customerName}, ${formatIDR(existing.totalAmount)}) — stok dikembalikan`,
+        });
       }
 
       const data: Record<string, unknown> = {};
       if (parsed.data.orderStatus !== undefined) {
         data.orderStatus = parsed.data.orderStatus;
+        if (
+          parsed.data.orderStatus !== existing.orderStatus &&
+          parsed.data.orderStatus !== "CANCELLED"
+        ) {
+          const nextLabel =
+            ORDER_STATUS_META[parsed.data.orderStatus]?.label ||
+            parsed.data.orderStatus;
+          auditEvents.push({
+            action: "ORDER_STATUS_CHANGED",
+            summary: `Status pesanan ${existing.orderCode} (${existing.customerName}) diubah menjadi "${nextLabel}"`,
+          });
+        }
       }
       if (parsed.data.paymentStatus !== undefined) {
         data.paymentStatus = parsed.data.paymentStatus;
@@ -82,11 +108,23 @@ export async function PATCH(
       if (parsed.data.paymentMethod !== undefined) {
         data.paymentMethod = parsed.data.paymentMethod;
       }
+      if (parsed.data.orderType !== undefined) {
+        data.orderType = parsed.data.orderType;
+      }
+      if (parsed.data.tableOrAddress !== undefined) {
+        data.tableOrAddress = parsed.data.tableOrAddress;
+        if (parsed.data.tableOrAddress !== existing.tableOrAddress) {
+          auditEvents.push({
+            action: "TABLE_MOVED",
+            summary: `Pindah meja pesanan ${existing.orderCode}: "${existing.tableOrAddress || "-"}" → "${parsed.data.tableOrAddress || "-"}"`,
+          });
+        }
+      }
       if (parsed.data.notes !== undefined) {
         data.notes = parsed.data.notes;
       }
 
-      // Hitung ulang diskon & total jika diskon diperbarui (mis. saat pelunasan Open Bill)
+      let computedTotal = existing.totalAmount;
       if (
         parsed.data.discountType !== undefined ||
         parsed.data.discountValue !== undefined
@@ -105,11 +143,32 @@ export async function PATCH(
           nextType,
           nextVal
         );
+        computedTotal = Math.max(0, subtotal - discountAmount);
         data.subtotalAmount = subtotal;
         data.discountType = nextType;
         data.discountValue = nextVal;
         data.discountAmount = discountAmount;
-        data.totalAmount = Math.max(0, subtotal - discountAmount);
+        data.totalAmount = computedTotal;
+        if (discountAmount > 0 && discountAmount !== existing.discountAmount) {
+          auditEvents.push({
+            action: "ORDER_DISCOUNT",
+            summary: `Diskon ${formatIDR(discountAmount)} pada pesanan ${existing.orderCode} (${existing.customerName})`,
+          });
+        }
+      }
+
+      if (
+        parsed.data.paymentStatus === "PAID" &&
+        existing.paymentStatus !== "PAID"
+      ) {
+        const method =
+          PAYMENT_METHOD_LABELS[
+            parsed.data.paymentMethod ?? existing.paymentMethod
+          ] || existing.paymentMethod;
+        auditEvents.push({
+          action: "ORDER_PAID",
+          summary: `Pelunasan tagihan ${existing.orderCode} (${existing.customerName}) sebesar ${formatIDR(computedTotal)} via ${method}`,
+        });
       }
 
       return tx.order.update({
@@ -127,6 +186,16 @@ export async function PATCH(
         { error: "Pesanan tidak ditemukan." },
         { status: 404 }
       );
+    }
+
+    for (const evt of auditEvents) {
+      await recordAuditLog({
+        action: evt.action,
+        entityType: "Order",
+        entityId: updatedOrder.id,
+        summary: evt.summary,
+        session,
+      });
     }
 
     return NextResponse.json({ order: updatedOrder });

@@ -46,6 +46,7 @@ export async function GET(request: Request) {
     let grossSales = 0;
     let totalDiscount = 0;
     let netSales = 0;
+    let totalCogs = 0;
     let cashSales = 0;
     let qrisSales = 0;
     let transferSales = 0;
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
 
     const itemStats = new Map<
       string,
-      { name: string; quantity: number; revenue: number }
+      { name: string; quantity: number; revenue: number; cost: number; profit: number }
     >();
 
     // Build timeline buckets: hourly for "today", daily for multi-day ranges
@@ -125,13 +126,19 @@ export async function GET(request: Request) {
 
       for (const item of order.items) {
         const key = item.productName;
+        const itemCost = (item.unitCost || 0) * item.quantity;
+        totalCogs += itemCost;
         const curr = itemStats.get(key) || {
           name: item.productName,
           quantity: 0,
           revenue: 0,
+          cost: 0,
+          profit: 0,
         };
         curr.quantity += item.quantity;
         curr.revenue += item.subtotal;
+        curr.cost += itemCost;
+        curr.profit += item.subtotal - itemCost;
         itemStats.set(key, curr);
       }
     }
@@ -150,7 +157,10 @@ export async function GET(request: Request) {
       }
     }
 
-    const netProfit = netSales - totalExpenses;
+    const grossProfit = netSales - totalCogs;
+    const grossMarginPct =
+      netSales > 0 ? Math.round((grossProfit / netSales) * 100) : 0;
+    const netProfit = grossProfit - totalExpenses;
 
     const topProducts = Array.from(itemStats.values())
       .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue)
@@ -180,6 +190,9 @@ export async function GET(request: Request) {
         grossSales,
         totalDiscount,
         netSales,
+        totalCogs,
+        grossProfit,
+        grossMarginPct,
         totalExpenses,
         netProfit,
         cashSales,

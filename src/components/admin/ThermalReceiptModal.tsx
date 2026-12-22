@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Check, Printer, X } from "lucide-react";
+import { Check, ChefHat, Printer, X } from "lucide-react";
 import {
   formatDateTime,
   formatIDR,
@@ -13,6 +13,7 @@ import {
   getSavedPaperSize,
   PaperSize,
   PrintableOrder,
+  printKitchenTicket,
   printThermalReceipt,
   savePaperSize,
 } from "@/lib/print";
@@ -287,7 +288,7 @@ export default function ThermalReceiptModal({
         </div>
 
         {/* Actions */}
-        <div className="mt-4 flex gap-2.5">
+        <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => printThermalReceipt(order, paperSize, cashReceived)}
@@ -298,8 +299,17 @@ export default function ThermalReceiptModal({
           </button>
           <button
             type="button"
+            onClick={() => printKitchenTicket(order, paperSize)}
+            className="admin-btn-secondary py-2.5"
+            title="Cetak tiket dapur tanpa harga"
+          >
+            <ChefHat className="h-4 w-4" />
+            <span>Tiket Dapur</span>
+          </button>
+          <button
+            type="button"
             onClick={onClose}
-            className="admin-btn-secondary flex-1 py-2.5"
+            className="admin-btn-secondary py-2.5"
           >
             <span>Tutup</span>
           </button>

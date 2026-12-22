@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { productUpdateSchema } from "@/lib/validators";
-import { slugify } from "@/lib/format";
+import { formatIDR, slugify } from "@/lib/format";
 
 export async function GET(
   _request: Request,
@@ -74,6 +76,8 @@ export async function PATCH(
       data.description = parsed.data.description;
     }
     if (parsed.data.price !== undefined) data.price = parsed.data.price;
+    if (parsed.data.costPrice !== undefined)
+      data.costPrice = parsed.data.costPrice;
     if (parsed.data.stock !== undefined) data.stock = parsed.data.stock;
     if (parsed.data.image !== undefined) data.image = parsed.data.image;
     if (parsed.data.variants !== undefined) data.variants = parsed.data.variants;
@@ -91,6 +95,52 @@ export async function PATCH(
         category: { select: { id: true, name: true, slug: true } },
       },
     });
+
+    const session = await getAdminSession();
+    if (
+      parsed.data.stock !== undefined &&
+      parsed.data.stock !== existing.stock
+    ) {
+      await recordAuditLog({
+        action: "STOCK_UPDATED",
+        entityType: "Product",
+        entityId: product.id,
+        summary: `Ubah stok "${product.name}" dari ${existing.stock} menjadi ${product.stock}`,
+        metadata: { oldStock: existing.stock, newStock: product.stock },
+        session,
+      });
+    } else if (
+      (parsed.data.price !== undefined && parsed.data.price !== existing.price) ||
+      (parsed.data.costPrice !== undefined &&
+        parsed.data.costPrice !== existing.costPrice)
+    ) {
+      await recordAuditLog({
+        action: "PRODUCT_UPDATED",
+        entityType: "Product",
+        entityId: product.id,
+        summary: `Ubah harga "${product.name}" (Jual: ${formatIDR(product.price)}, Modal: ${formatIDR(product.costPrice)})`,
+        session,
+      });
+    } else if (
+      parsed.data.isAvailable !== undefined &&
+      parsed.data.isAvailable !== existing.isAvailable
+    ) {
+      await recordAuditLog({
+        action: "PRODUCT_UPDATED",
+        entityType: "Product",
+        entityId: product.id,
+        summary: `Ubah status "${product.name}" menjadi ${product.isAvailable ? "Tersedia" : "Habis"}`,
+        session,
+      });
+    } else {
+      await recordAuditLog({
+        action: "PRODUCT_UPDATED",
+        entityType: "Product",
+        entityId: product.id,
+        summary: `Memperbarui detail menu "${product.name}"`,
+        session,
+      });
+    }
 
     return NextResponse.json({ product });
   } catch (error) {
@@ -116,7 +166,15 @@ export async function DELETE(
       );
     }
 
+    const session = await getAdminSession();
     await prisma.product.delete({ where: { id } });
+    await recordAuditLog({
+      action: "PRODUCT_DELETED",
+      entityType: "Product",
+      entityId: id,
+      summary: `Menghapus menu "${existing.name}" (Harga ${formatIDR(existing.price)})`,
+      session,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE /api/admin/products/[id]] Error:", error);

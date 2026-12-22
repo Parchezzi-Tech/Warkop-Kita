@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { shiftClosingCreateSchema } from "@/lib/validators";
+import { formatIDR } from "@/lib/format";
 
 async function computeCurrentShiftSummary() {
   const lastClosing = await prisma.shiftClosing.findFirst({
@@ -135,6 +137,14 @@ export async function POST(request: Request) {
         periodStart: summary.periodStart,
       },
       include: { closedBy: { select: { id: true, name: true } } },
+    });
+
+    await recordAuditLog({
+      action: "SHIFT_CLOSED",
+      entityType: "ShiftClosing",
+      entityId: closing.id,
+      summary: `Tutup kasir (Omzet ${formatIDR(closing.totalSales)}, Uang Fisik ${formatIDR(closing.actualCash)}, Selisih ${closing.difference === 0 ? "PAS" : formatIDR(closing.difference)})`,
+      session,
     });
 
     return NextResponse.json({ closing }, { status: 201 });

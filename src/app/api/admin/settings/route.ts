@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import {
   DEFAULT_STORE_SETTING,
   extractCoordinatesFromText,
@@ -46,6 +48,15 @@ export async function GET() {
         data: DEFAULT_STORE_SETTING,
       });
     }
+
+    const session = await getAdminSession();
+    await recordAuditLog({
+      action: "SETTINGS_UPDATED",
+      entityType: "StoreSetting",
+      entityId: "default",
+      summary: `Memperbarui lokasi Google Maps & info kontak (${setting.address})`,
+      session,
+    });
 
     return NextResponse.json({ setting });
   } catch (error) {
@@ -103,6 +114,15 @@ export async function PATCH(request: Request) {
         latitude,
         longitude,
       },
+    });
+
+    const session = await getAdminSession();
+    await recordAuditLog({
+      action: "SETTINGS_UPDATED",
+      entityType: "StoreSetting",
+      entityId: "default",
+      summary: `Memperbarui lokasi Google Maps & info kontak (${setting.address})`,
+      session,
     });
 
     return NextResponse.json({ setting });

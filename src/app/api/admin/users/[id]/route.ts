@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, hashPassword } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { userUpdateSchema } from "@/lib/validators";
 
 export async function PATCH(
@@ -55,6 +56,14 @@ export async function PATCH(
       },
     });
 
+    await recordAuditLog({
+      action: "USER_CHANGED",
+      entityType: "User",
+      entityId: user.id,
+      summary: `Memperbarui akun "${user.name}" (${user.role}, ${user.isActive ? "Aktif" : "Nonaktif"})`,
+      session,
+    });
+
     return NextResponse.json({ user });
   } catch (error) {
     console.error("[PATCH /api/admin/users/[id]] Error:", error);
@@ -81,6 +90,13 @@ export async function DELETE(
     }
 
     await prisma.user.delete({ where: { id } });
+    await recordAuditLog({
+      action: "USER_CHANGED",
+      entityType: "User",
+      entityId: id,
+      summary: `Menghapus akun karyawan (ID: ${id})`,
+      session,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE /api/admin/users/[id]] Error:", error);

@@ -55,6 +55,12 @@ enum ExpenseSource {
   TRANSFER
 }
 
+enum ContactMessageStatus {
+  UNREAD
+  REPLIED
+  ARCHIVED
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String
@@ -90,6 +96,7 @@ model Product {
   slug        String      @unique
   description String?     @db.Text
   price       Int
+  costPrice   Int         @default(0)
   stock       Int         @default(0)
   image       String?     @db.Text
   variants    Json?
@@ -143,6 +150,7 @@ model OrderItem {
   variant     String?
   quantity    Int
   unitPrice   Int
+  unitCost    Int      @default(0)
   subtotal    Int
   notes       String?  @db.Text
 
@@ -214,4 +222,36 @@ model StoreSetting {
   updatedAt       DateTime @updatedAt
 
   @@map("store_settings")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityId   String?
+  summary    String   @db.Text
+  metadata   Json?
+  actorId    String?
+  actorName  String   @default("Sistem")
+  createdAt  DateTime @default(now())
+
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model ContactMessage {
+  id         String               @id @default(cuid())
+  name       String
+  contact    String
+  topic      String
+  message    String               @db.Text
+  status     ContactMessageStatus @default(UNREAD)
+  replyNotes String?              @db.Text
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_messages")
 }

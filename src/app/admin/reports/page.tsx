@@ -20,6 +20,9 @@ interface ReportData {
     grossSales: number;
     totalDiscount: number;
     netSales: number;
+    totalCogs: number;
+    grossProfit: number;
+    grossMarginPct: number;
     totalExpenses: number;
     netProfit: number;
     cashSales: number;
@@ -33,6 +36,8 @@ interface ReportData {
     name: string;
     quantity: number;
     revenue: number;
+    cost: number;
+    profit: number;
   }>;
 }
 
@@ -128,7 +133,7 @@ export default function AdminReportsPage() {
         </div>
       ) : data ? (
         <>
-          {/* Summary Strip */}
+          {/* Summary Strip (with HPP & Gross Margin) */}
           <div className="admin-panel grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
             <div className="p-5">
               <p className="text-xs text-fg-secondary">Total Penjualan Bersih</p>
@@ -141,53 +146,44 @@ export default function AdminReportsPage() {
               </p>
             </div>
             <div className="p-5">
-              <p className="text-xs text-fg-secondary">Total Pengeluaran</p>
+              <p className="text-xs text-fg-secondary">
+                Laba Kotor (Setelah HPP)
+              </p>
+              <p className="mt-2 font-mono text-2xl font-semibold text-fg">
+                {formatIDR(data.summary.grossProfit)}
+              </p>
+              <p className="mt-1 text-xs text-fg-muted">
+                Modal HPP {formatIDR(data.summary.totalCogs)} · Margin{" "}
+                <span className="text-emerald-400">
+                  {data.summary.grossMarginPct}%
+                </span>
+              </p>
+            </div>
+            <div className="p-5">
+              <p className="text-xs text-fg-secondary">
+                Pengeluaran Operasional
+              </p>
               <p className="mt-2 font-mono text-2xl font-semibold text-rose-400">
                 {formatIDR(data.summary.totalExpenses)}
               </p>
               <p className="mt-1 text-xs text-fg-muted">
-                Belanja operasional &amp; bahan baku
+                Belanja harian, es batu, gas, dll.
               </p>
             </div>
             <div className="p-5">
               <p className="text-xs text-fg-secondary">Keuntungan Bersih</p>
-              <p className="mt-2 font-mono text-2xl font-semibold text-emerald-400">
+              <p
+                className={`mt-2 font-mono text-2xl font-semibold ${
+                  data.summary.netProfit >= 0
+                    ? "text-emerald-400"
+                    : "text-rose-400"
+                }`}
+              >
                 {formatIDR(data.summary.netProfit)}
               </p>
               <p className="mt-1 text-xs text-fg-muted">
-                Penjualan bersih dikurangi pengeluaran
+                Laba kotor dikurangi pengeluaran
               </p>
-            </div>
-            <div className="p-5">
-              <p className="text-xs text-fg-secondary">Rincian Pembayaran</p>
-              <div className="mt-2 space-y-1 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-fg-muted">Tunai</span>
-                  <span className="font-mono text-fg">
-                    {formatIDR(data.summary.cashSales)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-fg-muted">QRIS</span>
-                  <span className="font-mono text-fg">
-                    {formatIDR(data.summary.qrisSales)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-fg-muted">Transfer</span>
-                  <span className="font-mono text-fg">
-                    {formatIDR(data.summary.transferSales)}
-                  </span>
-                </div>
-                {data.summary.unpaidAmount > 0 && (
-                  <div className="flex justify-between text-amber-300">
-                    <span>Belum Bayar</span>
-                    <span className="font-mono">
-                      {formatIDR(data.summary.unpaidAmount)}
-                    </span>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
 
@@ -310,13 +306,18 @@ export default function AdminReportsPage() {
                             />
                           </div>
                         </div>
-                        <div className="ml-8 flex items-center gap-5 sm:ml-0">
+                        <div className="ml-8 flex items-center gap-4 sm:ml-0">
                           <span className="font-mono text-xs text-fg-secondary">
                             {item.quantity} terjual
                           </span>
-                          <span className="w-28 text-right font-mono text-sm font-semibold text-fg">
-                            {formatIDR(item.revenue)}
-                          </span>
+                          <div className="w-32 text-right">
+                            <p className="font-mono text-sm font-semibold text-fg">
+                              {formatIDR(item.revenue)}
+                            </p>
+                            <p className="font-mono text-[11px] text-emerald-400">
+                              Laba {formatIDR(item.profit || 0)}
+                            </p>
+                          </div>
                         </div>
                       </div>
                     );

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { DEFAULT_CMS_CONTENT, normalizeHighlights } from "@/lib/cms";
 import { DEFAULT_STORE_SETTING } from "@/lib/maps";
 
@@ -62,6 +64,15 @@ export async function GET() {
         },
       });
     }
+
+    const session = await getAdminSession();
+    await recordAuditLog({
+      action: "CMS_UPDATED",
+      entityType: "StoreSetting",
+      entityId: "default",
+      summary: `Memperbarui konten website CMS (${setting.storeName})`,
+      session,
+    });
 
     return NextResponse.json({
       cms: {
@@ -136,6 +147,15 @@ export async function PATCH(request: Request) {
         highlightsJson: d.highlights as unknown as object,
         footerTagline: d.footerTagline,
       },
+    });
+
+    const session = await getAdminSession();
+    await recordAuditLog({
+      action: "CMS_UPDATED",
+      entityType: "StoreSetting",
+      entityId: "default",
+      summary: `Memperbarui konten website CMS (${setting.storeName})`,
+      session,
     });
 
     return NextResponse.json({

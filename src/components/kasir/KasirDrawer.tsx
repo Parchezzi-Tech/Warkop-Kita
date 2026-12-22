@@ -2,12 +2,16 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ArrowRightLeft,
+  Check,
   CheckCircle2,
+  ChefHat,
   Clock,
   Flame,
   Loader2,
   Plus,
   Printer,
+  Scissors,
   Wallet,
   X,
   XCircle,
@@ -60,7 +64,10 @@ interface KasirDrawerProps {
   ) => Promise<void>;
   onAddMoreToOrder: (order: KasirOrderRecord) => void;
   onSettleOrder: (order: KasirOrderRecord) => void;
+  onSplitOrder: (order: KasirOrderRecord) => void;
+  onMoveTable: (orderId: string, newTable: string) => Promise<void>;
   onPrintOrder: (order: KasirOrderRecord) => void;
+  onPrintKitchen: (order: KasirOrderRecord) => void;
 }
 
 export default function KasirDrawer({
@@ -73,9 +80,14 @@ export default function KasirDrawer({
   onStatusChange,
   onAddMoreToOrder,
   onSettleOrder,
+  onSplitOrder,
+  onMoveTable,
   onPrintOrder,
+  onPrintKitchen,
 }: KasirDrawerProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [moveTableDraft, setMoveTableDraft] = useState("");
 
   // Pengeluaran cepat & Tutup Kasir state
   const [expTitle, setExpTitle] = useState("");
@@ -414,9 +426,18 @@ export default function KasirDrawer({
 
                         <button
                           type="button"
+                          onClick={() => onPrintKitchen(order)}
+                          className="admin-btn-secondary p-2"
+                          title="Cetak tiket dapur (tanpa harga)"
+                        >
+                          <ChefHat className="h-3.5 w-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => onPrintOrder(order)}
                           className="admin-btn-secondary p-2"
-                          title="Cetak struk"
+                          title="Cetak struk pembeli"
                         >
                           <Printer className="h-3.5 w-3.5" />
                         </button>
@@ -494,14 +515,54 @@ export default function KasirDrawer({
                       ))}
                     </div>
 
-                    <div className="flex gap-2">
+                    {/* Inline Pindah Meja editor */}
+                    {movingId === order.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={moveTableDraft}
+                          onChange={(e) => setMoveTableDraft(e.target.value)}
+                          placeholder="No. Meja baru (cth: Meja 08)"
+                          className="admin-input py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!moveTableDraft.trim()) return;
+                            setBusyId(order.id);
+                            try {
+                              await onMoveTable(
+                                order.id,
+                                moveTableDraft.trim()
+                              );
+                              setMovingId(null);
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
+                          className="admin-btn-primary p-1.5"
+                          title="Simpan meja baru"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMovingId(null)}
+                          className="admin-btn-secondary p-1.5"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : null}
+
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           onAddMoreToOrder(order);
                           onClose();
                         }}
-                        className="admin-btn-secondary flex-1 py-2 text-xs"
+                        className="admin-btn-secondary py-2 text-xs"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>Tambah Menu</span>
@@ -509,10 +570,29 @@ export default function KasirDrawer({
                       <button
                         type="button"
                         onClick={() => onSettleOrder(order)}
-                        className="admin-btn-primary flex-1 py-2 text-xs"
+                        className="admin-btn-primary py-2 text-xs"
                       >
                         <Wallet className="h-3.5 w-3.5" />
                         <span>Bayar &amp; Struk</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSplitOrder(order)}
+                        className="admin-btn-secondary py-1.5 text-xs"
+                      >
+                        <Scissors className="h-3.5 w-3.5" />
+                        <span>Pisah Tagihan</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMovingId(order.id);
+                          setMoveTableDraft(order.tableOrAddress || "");
+                        }}
+                        className="admin-btn-secondary py-1.5 text-xs"
+                      >
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                        <span>Pindah Meja</span>
                       </button>
                     </div>
                   </div>

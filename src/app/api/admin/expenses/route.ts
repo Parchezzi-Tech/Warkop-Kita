@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { expenseCreateSchema } from "@/lib/validators";
+import { formatIDR } from "@/lib/format";
 
 export async function GET(request: Request) {
   try {
@@ -85,6 +87,14 @@ export async function POST(request: Request) {
         recordedById: session?.sub ?? null,
       },
       include: { recordedBy: { select: { id: true, name: true } } },
+    });
+
+    await recordAuditLog({
+      action: "EXPENSE_CREATED",
+      entityType: "Expense",
+      entityId: expense.id,
+      summary: `Catat pengeluaran "${expense.title}" (${formatIDR(expense.amount)}, ${expense.source === "CASH_DRAWER" ? "Laci Tunai" : "Transfer"})`,
+      session,
     });
 
     return NextResponse.json({ expense }, { status: 201 });

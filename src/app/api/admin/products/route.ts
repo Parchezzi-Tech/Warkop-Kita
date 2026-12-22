@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { productCreateSchema } from "@/lib/validators";
-import { slugify } from "@/lib/format";
+import { formatIDR, slugify } from "@/lib/format";
 
 export async function GET(request: Request) {
   try {
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
         slug,
         description: parsed.data.description ?? null,
         price: parsed.data.price,
+        costPrice: parsed.data.costPrice ?? 0,
         stock: parsed.data.stock,
         image: parsed.data.image ?? null,
         variants: parsed.data.variants,
@@ -86,6 +89,15 @@ export async function POST(request: Request) {
       include: {
         category: { select: { id: true, name: true, slug: true } },
       },
+    });
+
+    const session = await getAdminSession();
+    await recordAuditLog({
+      action: "PRODUCT_CREATED",
+      entityType: "Product",
+      entityId: product.id,
+      summary: `Menambahkan menu baru "${product.name}" (${formatIDR(product.price)}, stok ${product.stock})`,
+      session,
     });
 
     return NextResponse.json({ product }, { status: 201 });

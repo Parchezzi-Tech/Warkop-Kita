@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { formatIDR } from "@/lib/format";
 import DarkSelect from "@/components/ui/DarkSelect";
+import ImageUploadField from "@/components/ui/ImageUploadField";
 
 interface CategoryRow {
   id: string;
@@ -31,6 +32,7 @@ interface ProductRow {
   slug: string;
   description: string | null;
   price: number;
+  costPrice: number;
   stock: number;
   image: string | null;
   variants: string[] | null;
@@ -61,6 +63,7 @@ export default function AdminProductsPage() {
   const [pCategoryId, setPCategoryId] = useState("");
   const [pDescription, setPDescription] = useState("");
   const [pPrice, setPPrice] = useState("25000");
+  const [pCostPrice, setPCostPrice] = useState("9000");
   const [pStock, setPStock] = useState("20");
   const [pImage, setPImage] = useState("");
   const [pVariantsText, setPVariantsText] = useState("");
@@ -135,6 +138,7 @@ export default function AdminProductsPage() {
     setPCategoryId(categories[0]?.id || "");
     setPDescription("");
     setPPrice("25000");
+    setPCostPrice("9000");
     setPStock("20");
     setPImage("");
     setPVariantsText("Panas, Es");
@@ -148,6 +152,7 @@ export default function AdminProductsPage() {
     setPCategoryId(product.categoryId);
     setPDescription(product.description || "");
     setPPrice(String(product.price));
+    setPCostPrice(String(product.costPrice || 0));
     setPStock(String(product.stock));
     setPImage(product.image || "");
     setPVariantsText((product.variants || []).join(", "));
@@ -170,6 +175,7 @@ export default function AdminProductsPage() {
         categoryId: pCategoryId,
         description: pDescription.trim() || null,
         price: Number(pPrice),
+        costPrice: Math.max(0, Number(pCostPrice) || 0),
         stock: Number(pStock),
         image: pImage.trim() || null,
         variants,
@@ -428,7 +434,7 @@ export default function AdminProductsPage() {
                 <tr className="border-b border-line bg-canvas/50 text-xs font-medium text-fg-muted">
                   <th className="px-5 py-3">Menu</th>
                   <th className="px-4 py-3">Kategori</th>
-                  <th className="px-4 py-3">Harga</th>
+                  <th className="px-4 py-3">Harga &amp; Modal (HPP)</th>
                   <th className="px-4 py-3">Atur Stok</th>
                   <th className="px-4 py-3">Ketersediaan</th>
                   <th className="px-5 py-3 text-right">Ubah / Hapus</th>
@@ -488,8 +494,23 @@ export default function AdminProductsPage() {
                         <td className="px-4 py-3.5 text-xs text-fg-secondary">
                           {product.category.name}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs font-medium tabular-nums text-fg">
-                          {formatIDR(product.price)}
+                        <td className="px-4 py-3.5">
+                          <p className="font-mono text-xs font-medium tabular-nums text-fg">
+                            {formatIDR(product.price)}
+                          </p>
+                          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-fg-muted">
+                            Modal {formatIDR(product.costPrice || 0)} · Margin{" "}
+                            <span className="text-emerald-400">
+                              {product.price > 0
+                                ? Math.round(
+                                    ((product.price - (product.costPrice || 0)) /
+                                      product.price) *
+                                      100
+                                  )
+                                : 0}
+                              %
+                            </span>
+                          </p>
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-1">
@@ -726,15 +747,29 @@ export default function AdminProductsPage() {
 
               <div>
                 <label className="mb-1 block text-xs text-fg-secondary">
-                  Harga (Rp) *
+                  Harga Jual (Rp) *
                 </label>
                 <input
                   type="number"
                   required
-                  min={1000}
+                  min={500}
                   step={500}
                   value={pPrice}
                   onChange={(e) => setPPrice(e.target.value)}
+                  className="admin-input font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-fg-secondary">
+                  Harga Modal / HPP (Rp)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={pCostPrice}
+                  onChange={(e) => setPCostPrice(e.target.value)}
                   className="admin-input font-mono"
                 />
               </div>
@@ -753,6 +788,24 @@ export default function AdminProductsPage() {
                 />
               </div>
 
+              <div className="flex flex-col justify-center rounded-md border border-line bg-canvas px-3 py-2 text-xs">
+                <span className="text-fg-muted">Perkiraan Laba / Porsi</span>
+                <span className="mt-0.5 font-mono font-semibold text-emerald-400">
+                  {formatIDR(
+                    Math.max(0, (Number(pPrice) || 0) - (Number(pCostPrice) || 0))
+                  )}{" "}
+                  (
+                  {(Number(pPrice) || 0) > 0
+                    ? Math.round(
+                        (((Number(pPrice) || 0) - (Number(pCostPrice) || 0)) /
+                          (Number(pPrice) || 1)) *
+                          100
+                      )
+                    : 0}
+                  %)
+                </span>
+              </div>
+
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs text-fg-secondary">
                   Pilihan Varian (pisahkan dengan koma)
@@ -767,15 +820,11 @@ export default function AdminProductsPage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs text-fg-secondary">
-                  Link Foto Menu (opsional)
-                </label>
-                <input
-                  type="url"
+                <ImageUploadField
+                  label="Foto Menu (Upload atau Link)"
                   value={pImage}
-                  onChange={(e) => setPImage(e.target.value)}
-                  placeholder="https://..."
-                  className="admin-input"
+                  onChange={setPImage}
+                  helperText="Format JPG, PNG, WEBP maksimal 5 MB."
                 />
               </div>
 

@@ -8,15 +8,18 @@ import {
   BarChart3,
   Bell,
   BellOff,
+  ClipboardCheck,
   ClipboardList,
   Coffee,
   FileEdit,
   Home,
   LogOut,
+  Mail,
   MapPin,
   Menu,
   Receipt,
   Shield,
+  Terminal,
   Users,
   Wallet,
   X,
@@ -52,6 +55,7 @@ const NAV_CATEGORIES: NavCategory[] = [
     items: [
       { href: "/admin", label: "Beranda", icon: Home, exact: true },
       { href: "/admin/orders", label: "Daftar Pesanan", icon: ClipboardList },
+      { href: "/admin/messages", label: "Kotak Masuk", icon: Mail },
       { href: "/admin/products", label: "Menu & Stok", icon: Coffee },
       {
         href: "/kasir",
@@ -75,6 +79,11 @@ const NAV_CATEGORIES: NavCategory[] = [
         label: "Laporan & Menu Terlaris",
         icon: BarChart3,
       },
+      {
+        href: "/admin/audit",
+        label: "Catatan Aktivitas",
+        icon: ClipboardCheck,
+      },
     ],
   },
   {
@@ -84,6 +93,7 @@ const NAV_CATEGORIES: NavCategory[] = [
     items: [
       { href: "/admin/cms", label: "Konten Website (CMS)", icon: FileEdit },
       { href: "/admin/settings", label: "Lokasi Maps & Kontak", icon: MapPin },
+      { href: "/admin/system-logs", label: "Log Sistem", icon: Terminal },
     ],
   },
   {
@@ -101,16 +111,22 @@ function getPageBreadcrumb(pathname: string): { category: string; title: string 
     return { category: "Operasional", title: "Beranda" };
   if (pathname.startsWith("/admin/orders"))
     return { category: "Operasional", title: "Daftar Pesanan" };
+  if (pathname.startsWith("/admin/messages"))
+    return { category: "Operasional", title: "Kotak Masuk" };
   if (pathname.startsWith("/admin/products"))
     return { category: "Operasional", title: "Menu & Stok" };
   if (pathname.startsWith("/admin/finance"))
     return { category: "Keuangan & Laporan", title: "Pengeluaran & Tutup Kasir" };
   if (pathname.startsWith("/admin/reports"))
     return { category: "Keuangan & Laporan", title: "Laporan & Menu Terlaris" };
+  if (pathname.startsWith("/admin/audit"))
+    return { category: "Keuangan & Laporan", title: "Catatan Aktivitas" };
   if (pathname.startsWith("/admin/cms"))
     return { category: "Website & CMS", title: "Konten Website (CMS)" };
   if (pathname.startsWith("/admin/settings"))
     return { category: "Website & CMS", title: "Lokasi Maps & Kontak" };
+  if (pathname.startsWith("/admin/system-logs"))
+    return { category: "Website & CMS", title: "Log Sistem" };
   if (pathname.startsWith("/admin/users"))
     return { category: "Pengaturan Sistem", title: "Akun & Hak Akses" };
   return { category: "Panel", title: "Pengelola" };
@@ -129,6 +145,7 @@ export default function AdminShell({
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [activeOrderCount, setActiveOrderCount] = useState(0);
+  const [unreadMsgCount, setUnreadMsgCount] = useState(0);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const knownIdsRef = useRef<Set<string> | null>(null);
 
@@ -154,9 +171,16 @@ export default function AdminShell({
     let cancelled = false;
     const pollActive = async () => {
       try {
-        const res = await fetch("/api/admin/orders?activeOnly=true&limit=40", {
-          cache: "no-store",
-        });
+        const [res, msgRes] = await Promise.all([
+          fetch("/api/admin/orders?activeOnly=true&limit=40", {
+            cache: "no-store",
+          }),
+          fetch("/api/admin/messages?status=UNREAD", { cache: "no-store" }),
+        ]);
+        if (msgRes.ok && !cancelled) {
+          const msgData = await msgRes.json();
+          setUnreadMsgCount(msgData.counts?.UNREAD ?? 0);
+        }
         if (!res.ok || cancelled) return;
         const data = await res.json();
         const list: Array<{
@@ -268,6 +292,11 @@ export default function AdminShell({
                     {item.href === "/admin/orders" && activeOrderCount > 0 && (
                       <span className="rounded bg-fg px-1.5 py-0.5 font-mono text-[10px] font-bold text-canvas">
                         {activeOrderCount}
+                      </span>
+                    )}
+                    {item.href === "/admin/messages" && unreadMsgCount > 0 && (
+                      <span className="rounded bg-amber-400 px-1.5 py-0.5 font-mono text-[10px] font-bold text-canvas">
+                        {unreadMsgCount}
                       </span>
                     )}
                     {item.externalFeel && (

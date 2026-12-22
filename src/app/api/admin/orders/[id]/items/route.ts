@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAdminSession } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { addOrderItemsSchema, computeDiscountAmount } from "@/lib/validators";
+import { formatIDR } from "@/lib/format";
 
 class OrderItemsError extends Error {
   status: number;
@@ -98,6 +101,7 @@ export async function POST(
           variant: item.variant || null,
           quantity: item.quantity,
           unitPrice: product.price,
+          unitCost: product.costPrice,
           subtotal,
           notes: item.notes || null,
         };
@@ -142,6 +146,16 @@ export async function POST(
           items: { orderBy: { id: "asc" } },
         },
       });
+    });
+
+    const session = await getAdminSession();
+    const addedCount = input.items.reduce((s, i) => s + i.quantity, 0);
+    await recordAuditLog({
+      action: "ORDER_ITEMS_ADDED",
+      entityType: "Order",
+      entityId: order.id,
+      summary: `Menambahkan ${addedCount} item ke tagihan ${order.orderCode} (${order.customerName}), total kini ${formatIDR(order.totalAmount)}`,
+      session,
     });
 
     return NextResponse.json({ order }, { status: 201 });

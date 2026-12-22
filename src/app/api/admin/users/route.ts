@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/auth";
+import { getAdminSession, hashPassword } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { userCreateSchema } from "@/lib/validators";
 
 export async function GET() {
@@ -64,6 +65,15 @@ export async function POST(request: Request) {
         isActive: true,
         createdAt: true,
       },
+    });
+
+    const session = await getAdminSession();
+    await recordAuditLog({
+      action: "USER_CHANGED",
+      entityType: "User",
+      entityId: user.id,
+      summary: `Menambahkan akun baru "${user.name}" (${user.email} · ${user.role})`,
+      session,
     });
 
     return NextResponse.json({ user }, { status: 201 });
