@@ -2,6 +2,13 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
+import {
+  PaymentDonutChart,
+  PaymentSlice,
+  SalesTrendChart,
+  TimelinePoint,
+  TopProductsBarChart,
+} from "@/components/admin/ReportCharts";
 import { formatIDR } from "@/lib/format";
 
 type ReportRange = "today" | "7d" | "30d" | "month";
@@ -20,6 +27,8 @@ interface ReportData {
     transferSales: number;
     unpaidAmount: number;
   };
+  timeline: TimelinePoint[];
+  paymentBreakdown: PaymentSlice[];
   topProducts: Array<{
     name: string;
     quantity: number;
@@ -36,6 +45,7 @@ const RANGE_OPTIONS: Array<{ key: ReportRange; label: string }> = [
 
 export default function AdminReportsPage() {
   const [range, setRange] = useState<ReportRange>("7d");
+  const [chartMode, setChartMode] = useState<"area" | "bar">("area");
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +84,8 @@ export default function AdminReportsPage() {
             Laporan Penjualan &amp; Menu Terlaris
           </h1>
           <p className="mt-0.5 text-sm text-fg-secondary">
-            Lihat performa menu paling laku dan unduh pembukuan ke format Excel.
+            Pantau grafik penjualan, komposisi pembayaran, menu terlaris, dan
+            unduh pembukuan Excel.
           </p>
         </div>
 
@@ -83,7 +94,7 @@ export default function AdminReportsPage() {
           className="admin-btn-primary self-start sm:self-auto"
         >
           <Download className="h-4 w-4" />
-          <span>Unduh Laporan Excel (.csv)</span>
+          <span>Unduh Laporan Excel (.xlsx)</span>
         </a>
       </div>
 
@@ -180,62 +191,139 @@ export default function AdminReportsPage() {
             </div>
           </div>
 
-          {/* Menu Terlaris Table */}
-          <div className="admin-panel overflow-hidden">
-            <div className="border-b border-line px-5 py-4">
-              <h2 className="text-sm font-semibold text-fg">
-                Peringkat Menu Terlaris
-              </h2>
-              <p className="mt-0.5 text-xs text-fg-muted">
-                Diurutkan berdasarkan jumlah porsi yang paling banyak dipesan
-              </p>
+          {/* Row 1: Sales vs Expenses Trend Chart + Payment Donut Chart */}
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div className="admin-panel p-5 xl:col-span-8">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-fg">
+                    Grafik Penjualan &amp; Pengeluaran{" "}
+                    {range === "today" ? "(Per Jam)" : "(Per Hari)"}
+                  </h2>
+                  <div className="mt-1 flex items-center gap-4 text-[11px] text-fg-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-[#E5E7EB]" />
+                      Penjualan
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-rose-400" />
+                      Pengeluaran
+                    </span>
+                  </div>
+                </div>
+
+                <div className="inline-flex rounded-md border border-line bg-canvas p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setChartMode("area")}
+                    className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                      chartMode === "area"
+                        ? "bg-surface-elevated text-fg"
+                        : "text-fg-muted hover:text-fg-secondary"
+                    }`}
+                  >
+                    Garis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartMode("bar")}
+                    className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                      chartMode === "bar"
+                        ? "bg-surface-elevated text-fg"
+                        : "text-fg-muted hover:text-fg-secondary"
+                    }`}
+                  >
+                    Batang
+                  </button>
+                </div>
+              </div>
+
+              <SalesTrendChart data={data.timeline} mode={chartMode} />
             </div>
 
-            {data.topProducts.length === 0 ? (
-              <div className="px-5 py-12 text-center text-sm text-fg-muted">
-                Belum ada transaksi penjualan pada rentang waktu ini.
+            <div className="admin-panel p-5 xl:col-span-4">
+              <div className="mb-3">
+                <h2 className="text-sm font-semibold text-fg">
+                  Komposisi Pembayaran
+                </h2>
+                <p className="mt-0.5 text-xs text-fg-muted">
+                  Persentase metode bayar pelanggan
+                </p>
               </div>
-            ) : (
-              <div className="divide-y divide-line">
-                {data.topProducts.map((item, idx) => {
-                  const widthPct = Math.max(
-                    6,
-                    Math.round((item.quantity / maxQty) * 100)
-                  );
-                  return (
-                    <div
-                      key={item.name}
-                      className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex-1 min-w-0 pr-4">
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-6 font-mono text-xs text-fg-muted">
-                            #{idx + 1}
+              <PaymentDonutChart data={data.paymentBreakdown} />
+            </div>
+          </div>
+
+          {/* Row 2: Top Products Horizontal Bar Chart + Full Ranking List */}
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div className="admin-panel p-5 xl:col-span-5">
+              <div className="mb-4">
+                <h2 className="text-sm font-semibold text-fg">
+                  Grafik Menu Terlaris (Top 6)
+                </h2>
+                <p className="mt-0.5 text-xs text-fg-muted">
+                  Berdasarkan jumlah porsi terjual
+                </p>
+              </div>
+              <TopProductsBarChart data={data.topProducts} />
+            </div>
+
+            <div className="admin-panel overflow-hidden xl:col-span-7">
+              <div className="border-b border-line px-5 py-4">
+                <h2 className="text-sm font-semibold text-fg">
+                  Rincian Peringkat Menu Terlaris
+                </h2>
+                <p className="mt-0.5 text-xs text-fg-muted">
+                  Jumlah terjual dan total pemasukan per menu
+                </p>
+              </div>
+
+              {data.topProducts.length === 0 ? (
+                <div className="px-5 py-12 text-center text-sm text-fg-muted">
+                  Belum ada transaksi penjualan pada rentang waktu ini.
+                </div>
+              ) : (
+                <div className="divide-y divide-line">
+                  {data.topProducts.map((item, idx) => {
+                    const widthPct = Math.max(
+                      6,
+                      Math.round((item.quantity / maxQty) * 100)
+                    );
+                    return (
+                      <div
+                        key={item.name}
+                        className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 flex-1 pr-4">
+                          <div className="flex items-center gap-2.5">
+                            <span className="w-6 font-mono text-xs text-fg-muted">
+                              #{idx + 1}
+                            </span>
+                            <span className="truncate text-sm font-medium text-fg">
+                              {item.name}
+                            </span>
+                          </div>
+                          <div className="ml-8 mt-1.5 h-1.5 w-full max-w-md overflow-hidden rounded-full bg-canvas">
+                            <div
+                              className="h-full rounded-full bg-fg"
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div className="ml-8 flex items-center gap-5 sm:ml-0">
+                          <span className="font-mono text-xs text-fg-secondary">
+                            {item.quantity} terjual
                           </span>
-                          <span className="truncate text-sm font-medium text-fg">
-                            {item.name}
+                          <span className="w-28 text-right font-mono text-sm font-semibold text-fg">
+                            {formatIDR(item.revenue)}
                           </span>
                         </div>
-                        <div className="mt-1.5 ml-8 h-1.5 w-full max-w-md overflow-hidden rounded-full bg-canvas">
-                          <div
-                            className="h-full rounded-full bg-fg"
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
                       </div>
-                      <div className="ml-8 flex items-center gap-6 sm:ml-0">
-                        <span className="font-mono text-xs text-fg-secondary">
-                          {item.quantity} terjual
-                        </span>
-                        <span className="w-28 text-right font-mono text-sm font-semibold text-fg">
-                          {formatIDR(item.revenue)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </>
       ) : null}

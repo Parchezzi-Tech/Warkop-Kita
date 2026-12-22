@@ -10,10 +10,13 @@ import {
   BellOff,
   ClipboardList,
   Coffee,
+  FileEdit,
   Home,
   LogOut,
+  MapPin,
   Menu,
   Receipt,
+  Shield,
   Users,
   Wallet,
   X,
@@ -27,48 +30,90 @@ interface AdminUser {
   role: string;
 }
 
-const NAV_ITEMS = [
-  { href: "/admin", label: "Beranda", icon: Home, exact: true },
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  exact?: boolean;
+  externalFeel?: boolean;
+}
+
+interface NavCategory {
+  id: string;
+  title: string;
+  adminOnly?: boolean;
+  items: NavItem[];
+}
+
+const NAV_CATEGORIES: NavCategory[] = [
   {
-    href: "/admin/orders",
-    label: "Daftar Pesanan",
-    icon: ClipboardList,
-    exact: false,
+    id: "operasional",
+    title: "Operasional",
+    items: [
+      { href: "/admin", label: "Beranda", icon: Home, exact: true },
+      { href: "/admin/orders", label: "Daftar Pesanan", icon: ClipboardList },
+      { href: "/admin/products", label: "Menu & Stok", icon: Coffee },
+      {
+        href: "/kasir",
+        label: "Halaman Khusus Kasir",
+        icon: Receipt,
+        externalFeel: true,
+      },
+    ],
   },
   {
-    href: "/admin/products",
-    label: "Menu & Stok",
-    icon: Coffee,
-    exact: false,
+    id: "keuangan",
+    title: "Keuangan & Laporan",
+    items: [
+      {
+        href: "/admin/finance",
+        label: "Pengeluaran & Tutup Kasir",
+        icon: Wallet,
+      },
+      {
+        href: "/admin/reports",
+        label: "Laporan & Menu Terlaris",
+        icon: BarChart3,
+      },
+    ],
   },
   {
-    href: "/admin/finance",
-    label: "Pengeluaran & Tutup Kasir",
-    icon: Wallet,
-    exact: false,
+    id: "cms",
+    title: "Website & CMS",
+    adminOnly: true,
+    items: [
+      { href: "/admin/cms", label: "Konten Website (CMS)", icon: FileEdit },
+      { href: "/admin/settings", label: "Lokasi Maps & Kontak", icon: MapPin },
+    ],
   },
   {
-    href: "/admin/reports",
-    label: "Laporan & Menu Terlaris",
-    icon: BarChart3,
-    exact: false,
-  },
-  {
-    href: "/admin/users",
-    label: "Akun Karyawan",
-    icon: Users,
-    exact: false,
+    id: "sistem",
+    title: "Pengaturan Sistem",
+    adminOnly: true,
+    items: [
+      { href: "/admin/users", label: "Akun & Hak Akses", icon: Users },
+    ],
   },
 ];
 
-function getPageTitle(pathname: string): string {
-  if (pathname === "/admin") return "Beranda";
-  if (pathname.startsWith("/admin/orders")) return "Daftar Pesanan";
-  if (pathname.startsWith("/admin/products")) return "Menu & Stok";
-  if (pathname.startsWith("/admin/finance")) return "Pengeluaran & Tutup Kasir";
-  if (pathname.startsWith("/admin/reports")) return "Laporan & Menu Terlaris";
-  if (pathname.startsWith("/admin/users")) return "Akun Karyawan";
-  return "Pengelola";
+function getPageBreadcrumb(pathname: string): { category: string; title: string } {
+  if (pathname === "/admin")
+    return { category: "Operasional", title: "Beranda" };
+  if (pathname.startsWith("/admin/orders"))
+    return { category: "Operasional", title: "Daftar Pesanan" };
+  if (pathname.startsWith("/admin/products"))
+    return { category: "Operasional", title: "Menu & Stok" };
+  if (pathname.startsWith("/admin/finance"))
+    return { category: "Keuangan & Laporan", title: "Pengeluaran & Tutup Kasir" };
+  if (pathname.startsWith("/admin/reports"))
+    return { category: "Keuangan & Laporan", title: "Laporan & Menu Terlaris" };
+  if (pathname.startsWith("/admin/cms"))
+    return { category: "Website & CMS", title: "Konten Website (CMS)" };
+  if (pathname.startsWith("/admin/settings"))
+    return { category: "Website & CMS", title: "Lokasi Maps & Kontak" };
+  if (pathname.startsWith("/admin/users"))
+    return { category: "Pengaturan Sistem", title: "Akun & Hak Akses" };
+  return { category: "Panel", title: "Pengelola" };
 }
 
 export default function AdminShell({
@@ -82,7 +127,6 @@ export default function AdminShell({
   const [user, setUser] = useState<AdminUser | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Realtime new-order notification across entire Owner Dashboard
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [activeOrderCount, setActiveOrderCount] = useState(0);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -96,9 +140,7 @@ export default function AdminShell({
     fetch("/api/auth/me")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (active && data?.user) {
-          setUser(data.user);
-        }
+        if (active && data?.user) setUser(data.user);
       })
       .catch(() => {});
     return () => {
@@ -117,8 +159,11 @@ export default function AdminShell({
         });
         if (!res.ok || cancelled) return;
         const data = await res.json();
-        const list: Array<{ id: string; customerName: string; orderCode: string }> =
-          data.orders || [];
+        const list: Array<{
+          id: string;
+          customerName: string;
+          orderCode: string;
+        }> = data.orders || [];
         setActiveOrderCount(list.length);
 
         if (knownIdsRef.current === null) {
@@ -155,22 +200,98 @@ export default function AdminShell({
     return <>{children}</>;
   }
 
+  const isSystemAdmin = user?.role === "ADMIN";
+  const visibleCategories = NAV_CATEGORIES.filter(
+    (cat) => !cat.adminOnly || isSystemAdmin
+  );
+
   async function handleLogout() {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      router.push("/admin/login");
+      router.push("/login");
       router.refresh();
     } finally {
       setLoggingOut(false);
     }
   }
 
-  function isActive(href: string, exact: boolean) {
-    return exact ? pathname === href : pathname.startsWith(href);
+  function isActive(item: NavItem) {
+    if (item.externalFeel) return false;
+    return item.exact ? pathname === item.href : pathname.startsWith(item.href);
   }
 
-  const pageTitle = getPageTitle(pathname);
+  const breadcrumb = getPageBreadcrumb(pathname);
+
+  function renderNavGroups() {
+    return (
+      <div className="space-y-5">
+        {visibleCategories.map((cat, idx) => (
+          <div
+            key={cat.id}
+            className={idx > 0 ? "border-t border-line pt-4" : ""}
+          >
+            <div className="mb-2 flex items-center justify-between px-2.5">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-fg-muted">
+                {cat.title}
+              </p>
+              {cat.adminOnly && (
+                <span className="inline-flex items-center gap-1 rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[9px] uppercase text-fg-muted">
+                  <Shield className="h-2.5 w-2.5" />
+                  Admin
+                </span>
+              )}
+            </div>
+            <nav className="space-y-0.5">
+              {cat.items.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors ${
+                      active
+                        ? "bg-surface-elevated text-fg"
+                        : "text-fg-secondary hover:bg-surface-elevated/60 hover:text-fg"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? "text-fg" : "text-fg-muted"
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.href === "/admin/orders" && activeOrderCount > 0 && (
+                      <span className="rounded bg-fg px-1.5 py-0.5 font-mono text-[10px] font-bold text-canvas">
+                        {activeOrderCount}
+                      </span>
+                    )}
+                    {item.externalFeel && (
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
+
+        <div className="border-t border-line pt-4">
+          <Link
+            href="/"
+            className="flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] text-fg-secondary transition-colors hover:bg-surface-elevated/60 hover:text-fg"
+          >
+            <span>Lihat Website Utama</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-fg-muted" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="admin-theme min-h-screen bg-canvas text-fg flex">
@@ -186,71 +307,14 @@ export default function AdminShell({
                 Warkop Kita
               </span>
               <span className="block text-[11px] text-fg-muted">
-                Dashboard Pemilik
+                {isSystemAdmin ? "Panel Admin & CMS" : "Panel Pemilik"}
               </span>
             </div>
           </Link>
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4">
-          <p className="px-2.5 pb-2 text-[11px] font-medium text-fg-muted">
-            Pengelolaan
-          </p>
-          <nav className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href, item.exact);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-surface-elevated text-fg"
-                      : "text-fg-secondary hover:bg-surface-elevated/60 hover:text-fg"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon
-                      className={`h-4 w-4 ${
-                        active ? "text-fg" : "text-fg-muted"
-                      }`}
-                      strokeWidth={1.75}
-                    />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.href === "/admin/orders" && activeOrderCount > 0 && (
-                    <span className="rounded bg-fg px-1.5 py-0.5 font-mono text-[10px] font-bold text-canvas">
-                      {activeOrderCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="mt-6 space-y-1 border-t border-line pt-4">
-            <p className="px-2.5 pb-1 text-[11px] font-medium text-fg-muted">
-              Akses Cepat
-            </p>
-            <Link
-              href="/kasir"
-              className="flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface-elevated/60 hover:text-fg"
-            >
-              <span className="flex items-center gap-2.5">
-                <Receipt className="h-4 w-4 text-fg-muted" />
-                <span>Halaman Khusus Kasir</span>
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-fg-muted" />
-            </Link>
-            <Link
-              href="/"
-              className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-fg-secondary transition-colors hover:bg-surface-elevated/60 hover:text-fg"
-            >
-              <span>Halaman Depan</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-fg-muted" />
-            </Link>
-          </div>
+          {renderNavGroups()}
         </div>
 
         {/* Account Footer */}
@@ -258,10 +322,14 @@ export default function AdminShell({
           <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5">
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-fg">
-                {user?.name || "Pemilik Warkop Kita"}
+                {user?.name || "Pengelola"}
               </p>
               <p className="truncate text-[11px] text-fg-muted">
-                {user?.email || "admin@coffeeshop.com"}
+                {user?.role === "ADMIN"
+                  ? "Admin Sistem"
+                  : user?.role === "OWNER"
+                    ? "Pemilik Warkop"
+                    : user?.email || ""}
               </p>
             </div>
             <button
@@ -284,9 +352,16 @@ export default function AdminShell({
             className="fixed inset-0 bg-black/70"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 flex w-64 max-w-[82vw] flex-col border-r border-line bg-surface p-4">
+          <div className="relative z-10 flex w-68 max-w-[84vw] flex-col border-r border-line bg-surface p-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
-              <span className="text-sm font-semibold text-fg">Warkop Kita</span>
+              <div>
+                <span className="block text-sm font-semibold text-fg">
+                  Warkop Kita
+                </span>
+                <span className="text-[11px] text-fg-muted">
+                  {isSystemAdmin ? "Panel Admin & CMS" : "Panel Pemilik"}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -295,33 +370,9 @@ export default function AdminShell({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="mt-3 flex-1 space-y-1 overflow-y-auto">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.href, item.exact);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium ${
-                      active
-                        ? "bg-surface-elevated text-fg"
-                        : "text-fg-secondary hover:bg-surface-elevated/60 hover:text-fg"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-              <Link
-                href="/kasir"
-                className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-fg-secondary hover:text-fg"
-              >
-                <span>Buka Halaman Kasir</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </nav>
+            <div className="mt-4 flex-1 overflow-y-auto">
+              {renderNavGroups()}
+            </div>
             <button
               type="button"
               onClick={handleLogout}
@@ -347,7 +398,15 @@ export default function AdminShell({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="text-sm font-medium text-fg">{pageTitle}</span>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="hidden text-fg-muted sm:inline">
+                {breadcrumb.category}
+              </span>
+              <span className="hidden text-fg-muted sm:inline">/</span>
+              <span className="text-sm font-medium text-fg">
+                {breadcrumb.title}
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -363,10 +422,7 @@ export default function AdminShell({
                 <BellOff className="h-4 w-4 text-fg-muted" />
               )}
             </button>
-            <Link
-              href="/kasir"
-              className="admin-btn-primary py-1.5 text-xs"
-            >
+            <Link href="/kasir" className="admin-btn-primary py-1.5 text-xs">
               <Receipt className="h-3.5 w-3.5" />
               <span>Buka Kasir</span>
             </Link>

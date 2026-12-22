@@ -530,7 +530,7 @@ export default function DedicatedKasirPage() {
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/admin/login");
+    router.push("/login");
     router.refresh();
   }
 
@@ -636,13 +636,15 @@ export default function DedicatedKasirPage() {
               )}
             </button>
 
-            {/* Link kembali ke Dashboard Pemilik (khusus ADMIN) */}
-            {user?.role === "ADMIN" && (
+            {/* Link kembali ke Dashboard (khusus ADMIN / OWNER) */}
+            {(user?.role === "ADMIN" || user?.role === "OWNER") && (
               <Link
                 href="/admin"
                 className="admin-btn-secondary py-1.5 text-xs"
               >
-                <span>Dashboard Pemilik</span>
+                <span>
+                  {user.role === "ADMIN" ? "Panel Admin" : "Dashboard Pemilik"}
+                </span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             )}

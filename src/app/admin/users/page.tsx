@@ -9,10 +9,17 @@ interface UserRow {
   id: string;
   name: string;
   email: string;
-  role: "ADMIN" | "CASHIER" | "BARISTA";
+  role: "ADMIN" | "OWNER" | "CASHIER" | "BARISTA";
   isActive: boolean;
   createdAt: string;
 }
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "Admin Sistem & CMS",
+  OWNER: "Pemilik Warkop",
+  CASHIER: "Kasir",
+  BARISTA: "Barista",
+};
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -24,7 +31,7 @@ export default function AdminUsersPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"ADMIN" | "CASHIER">("CASHIER");
+  const [role, setRole] = useState<"ADMIN" | "OWNER" | "CASHIER">("CASHIER");
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -61,7 +68,9 @@ export default function AdminUsersPage() {
     setName(u.name);
     setEmail(u.email);
     setPassword("");
-    setRole(u.role === "ADMIN" ? "ADMIN" : "CASHIER");
+    setRole(
+      u.role === "ADMIN" ? "ADMIN" : u.role === "OWNER" ? "OWNER" : "CASHIER"
+    );
     setIsActive(u.isActive);
     setModalOpen(true);
   }
@@ -110,11 +119,11 @@ export default function AdminUsersPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-fg">
-            Akun Pemilik &amp; Kasir
+            Akun &amp; Hak Akses
           </h1>
           <p className="mt-0.5 text-sm text-fg-secondary">
-            Pisahkan akses: akun Kasir hanya dapat membuka halaman Kasir,
-            sedangkan Pemilik memiliki akses penuh.
+            Pisahkan akses secara jelas antara Admin Sistem (CMS &amp;
+            pengaturan), Pemilik (operasional &amp; laporan), dan Kasir.
           </p>
         </div>
         <button
@@ -162,7 +171,7 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-4 py-3.5 text-xs">
                       <span className="rounded border border-line bg-canvas px-2 py-0.5 text-fg">
-                        {u.role === "ADMIN" ? "Pemilik (Akses Penuh)" : "Kasir"}
+                        {ROLE_LABELS[u.role] || u.role}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-xs">
@@ -277,17 +286,27 @@ export default function AdminUsersPage() {
                 </label>
                 <DarkSelect
                   value={role}
-                  onChange={(val) => setRole(val as "ADMIN" | "CASHIER")}
+                  onChange={(val) =>
+                    setRole(val as "ADMIN" | "OWNER" | "CASHIER")
+                  }
                   options={[
                     {
                       value: "CASHIER",
                       label: "Kasir",
-                      description: "Hanya halaman Kasir, Pesanan Aktif & Tutup Shift",
+                      description:
+                        "Khusus halaman Kasir, pesanan aktif & tutup shift",
+                    },
+                    {
+                      value: "OWNER",
+                      label: "Pemilik Warkop",
+                      description:
+                        "Operasional, menu/stok, pengeluaran, & laporan Excel",
                     },
                     {
                       value: "ADMIN",
-                      label: "Pemilik",
-                      description: "Akses penuh ke semua laporan & pengaturan",
+                      label: "Admin Sistem & CMS",
+                      description:
+                        "Akses penuh termasuk CMS website, lokasi Maps & kelola akun",
                     },
                   ]}
                 />

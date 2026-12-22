@@ -46,6 +46,7 @@ class SplineErrorBoundary extends Component<
 
 export interface CoffeeSceneProps {
   sceneUrl?: string;
+  fallbackImageUrl?: string;
   className?: string;
   allowInteractionToggle?: boolean;
   onSceneReady?: (splineApp: Application) => void;
@@ -63,17 +64,16 @@ function isPlaceholderUrl(url: string): boolean {
 
 export default function CoffeeScene({
   sceneUrl,
+  fallbackImageUrl,
   className = "",
   allowInteractionToggle = true,
   onSceneReady,
 }: CoffeeSceneProps) {
-  const resolvedUrl = useMemo(
-    () =>
-      sceneUrl ??
-      process.env.NEXT_PUBLIC_SPLINE_SCENE_URL ??
-      PLACEHOLDER_SPLINE_URL,
-    [sceneUrl]
-  );
+  const resolvedUrl = useMemo(() => {
+    const custom = sceneUrl?.trim();
+    if (custom) return custom;
+    return process.env.NEXT_PUBLIC_SPLINE_SCENE_URL ?? PLACEHOLDER_SPLINE_URL;
+  }, [sceneUrl]);
 
   const isPlaceholder = useMemo(
     () => isPlaceholderUrl(resolvedUrl),
@@ -129,7 +129,10 @@ export default function CoffeeScene({
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-end">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1400&q=85"
+            src={
+              fallbackImageUrl ||
+              "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1400&q=85"
+            }
             alt="Seduhan Kopi Warkop Kita"
             className="absolute inset-0 h-full w-full object-cover opacity-70"
           />

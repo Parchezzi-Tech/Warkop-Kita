@@ -9,6 +9,7 @@ datasource db {
 
 enum UserRole {
   ADMIN
+  OWNER
   CASHIER
   BARISTA
 }
@@ -186,4 +187,31 @@ model ShiftClosing {
 
   @@index([closedAt])
   @@map("shift_closings")
+}
+
+model StoreSetting {
+  id              String   @id @default("default")
+  storeName       String   @default("Warkop Kita")
+  tagline         String   @default("Kopi & Ruang Kumpul")
+  heroEyebrow     String   @default("Selamat Datang di Warkop Kita")
+  heroTitle       String   @default("Kopi hangat, suasana nyaman,")
+  heroHighlight   String   @default("selalu siap melayani.")
+  heroDescription String?  @db.Text
+  heroImageUrl    String?  @db.Text
+  splineSceneUrl  String?  @db.Text
+  aboutTitle      String   @default("Sederhana, hangat, dan selalu konsisten.")
+  aboutSubtitle   String?  @db.Text
+  highlightsJson  Json?
+  footerTagline   String?  @db.Text
+  address         String   @db.Text
+  openingHours    String   @default("Setiap Hari, 07:00 – 22:00 WIB")
+  phone           String   @default("+62 812-3456-7890")
+  whatsappNumber  String   @default("6281234567890")
+  email           String   @default("halo@warkopkita.com")
+  mapsUrl         String?  @db.Text
+  latitude        Float?
+  longitude       Float?
+  updatedAt       DateTime @updatedAt
+
+  @@map("store_settings")
 }

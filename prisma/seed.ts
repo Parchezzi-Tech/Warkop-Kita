@@ -13,13 +13,13 @@ async function main() {
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
     update: {
-      name: "Pemilik Warkop Kita",
+      name: "Admin Sistem",
       passwordHash: adminPasswordHash,
       role: UserRole.ADMIN,
       isActive: true,
     },
     create: {
-      name: "Pemilik Warkop Kita",
+      name: "Admin Sistem",
       email: adminEmail,
       passwordHash: adminPasswordHash,
       role: UserRole.ADMIN,
@@ -27,7 +27,28 @@ async function main() {
     },
   });
 
-  // 1b. Default Cashier Account
+  // 1b. Default Owner Account (Pemilik Warkop)
+  const ownerEmail = "pemilik@warkopkita.com";
+  const ownerPasswordHash = await bcrypt.hash("Pemilik123!", 12);
+
+  const owner = await prisma.user.upsert({
+    where: { email: ownerEmail },
+    update: {
+      name: "Pemilik Warkop Kita",
+      passwordHash: ownerPasswordHash,
+      role: UserRole.OWNER,
+      isActive: true,
+    },
+    create: {
+      name: "Pemilik Warkop Kita",
+      email: ownerEmail,
+      passwordHash: ownerPasswordHash,
+      role: UserRole.OWNER,
+      isActive: true,
+    },
+  });
+
+  // 1c. Default Cashier Account
   const cashierEmail = "kasir@warkopkita.com";
   const cashierPasswordHash = await bcrypt.hash("Kasir123!", 12);
 
@@ -48,7 +69,8 @@ async function main() {
     },
   });
 
-  console.log(`Pemilik siap: ${admin.email} (password: Admin123!)`);
+  console.log(`Admin Sistem siap: ${admin.email} (password: Admin123!)`);
+  console.log(`Pemilik siap: ${owner.email} (password: Pemilik123!)`);
   console.log(`Kasir siap: ${cashier.email} (password: Kasir123!)`);
 
   // 2. Luxury Categories

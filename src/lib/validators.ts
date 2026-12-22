@@ -94,13 +94,13 @@ export const userCreateSchema = z.object({
   name: z.string().trim().min(2, "Nama minimal 2 karakter").max(100),
   email: z.string().trim().email("Format email tidak valid"),
   password: z.string().min(6, "Kata sandi minimal 6 karakter").max(100),
-  role: z.enum(["ADMIN", "CASHIER"]).default("CASHIER"),
+  role: z.enum(["ADMIN", "OWNER", "CASHIER"]).default("CASHIER"),
   isActive: z.boolean().optional().default(true),
 });
 
 export const userUpdateSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
-  role: z.enum(["ADMIN", "CASHIER"]).optional(),
+  role: z.enum(["ADMIN", "OWNER", "CASHIER"]).optional(),
   isActive: z.boolean().optional(),
   password: z
     .string()
