@@ -107,7 +107,7 @@ export function extractCoordinatesFromText(
 export function isAllowedGoogleMapsHost(urlStr: string): boolean {
   try {
     const parsed = new URL(urlStr);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    if (parsed.protocol !== "https:") {
       return false;
     }
     const host = parsed.hostname.toLowerCase();

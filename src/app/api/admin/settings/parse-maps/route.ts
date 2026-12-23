@@ -47,17 +47,50 @@ export async function POST(request: Request) {
     const timeout = setTimeout(() => controller.abort(), 8000);
 
     try {
-      const response = await fetch(input, {
-        method: "GET",
-        redirect: "follow",
-        signal: controller.signal,
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-        },
-      });
+      // Ikuti redirect secara manual (maks 3 hop) dan validasi host di setiap hop untuk mencegah SSRF
+      let currentUrl = input;
+      let response: Response | null = null;
 
-      const finalUrl = response.url || input;
+      for (let hop = 0; hop < 4; hop++) {
+        if (!isAllowedGoogleMapsHost(currentUrl)) {
+          return NextResponse.json(
+            { error: "Redirect link keluar dari domain Google Maps yang diizinkan." },
+            { status: 400 }
+          );
+        }
+
+        response = await fetch(currentUrl, {
+          method: "GET",
+          redirect: "manual",
+          signal: controller.signal,
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+          },
+        });
+
+        const location = response.headers.get("location");
+        if (
+          response.status >= 300 &&
+          response.status < 400 &&
+          location
+        ) {
+          const nextUrl = new URL(location, currentUrl).toString();
+          const fromRedirect = extractCoordinatesFromText(nextUrl);
+          if (fromRedirect) {
+            return NextResponse.json({
+              latitude: fromRedirect.latitude,
+              longitude: fromRedirect.longitude,
+              resolvedUrl: nextUrl,
+            });
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+        break;
+      }
+
+      const finalUrl = currentUrl;
       const fromFinalUrl = extractCoordinatesFromText(finalUrl);
       if (fromFinalUrl) {
         return NextResponse.json({
@@ -67,10 +100,10 @@ export async function POST(request: Request) {
         });
       }
 
-      // Fallback: periksa meta tag / body HTML jika redirect mengembalikan halaman Google Maps
-      const html = await response.text();
+      // Fallback: periksa potongan awal HTML (maks 60 KB)
+      const html = response ? (await response.text()).slice(0, 60000) : "";
       const fromHtml =
-        extractCoordinatesFromText(html.slice(0, 60000)) ||
+        extractCoordinatesFromText(html) ||
         (() => {
           const ogMatch = html.match(
             /center=(-?\d{1,2}\.\d+)%2C(-?\d{1,3}\.\d+)/i

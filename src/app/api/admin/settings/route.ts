@@ -36,7 +36,11 @@ const updateSettingSchema = z.object({
     .max(2000)
     .optional()
     .nullable()
-    .transform((v) => (v === "" ? null : v)),
+    .transform((v) => (v === "" ? null : v))
+    .refine(
+      (v) => !v || v.startsWith("https://") || v.startsWith("http://"),
+      "Link Google Maps harus diawali https://"
+    ),
   latitude: z
     .union([z.coerce.number().min(-90).max(90), z.literal(""), z.null()])
     .optional()

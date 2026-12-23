@@ -22,7 +22,25 @@ export async function getAdminSession(): Promise<AdminSessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;
-  return verifyAdminToken(token);
+  const payload = await verifyAdminToken(token);
+  if (!payload) return null;
+
+  // Pastikan akun masih aktif di database (mencegah sesi lama akun nonaktif)
+  try {
+    const { prisma } = await import("./prisma");
+    const dbUser = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { isActive: true, role: true, name: true },
+    });
+    if (!dbUser || !dbUser.isActive) return null;
+    return {
+      ...payload,
+      role: dbUser.role,
+      name: dbUser.name,
+    };
+  } catch {
+    return payload;
+  }
 }
 
 export async function createAdminSessionCookie(

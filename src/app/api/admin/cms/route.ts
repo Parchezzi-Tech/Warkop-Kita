@@ -23,17 +23,28 @@ const cmsUpdateSchema = z.object({
   heroImageUrl: z
     .string()
     .trim()
-    .max(1500)
     .optional()
     .nullable()
-    .transform((v) => (v === "" ? null : v)),
+    .transform((v) => (v === "" ? null : v))
+    .refine(
+      (v) =>
+        !v ||
+        v.startsWith("https://") ||
+        v.startsWith("/uploads/") ||
+        /^data:image\/(jpeg|png|webp|avif);base64,/.test(v),
+      "URL foto hero harus menggunakan https://, /uploads/, atau format gambar yang valid."
+    ),
   splineSceneUrl: z
     .string()
     .trim()
     .max(1500)
     .optional()
     .nullable()
-    .transform((v) => (v === "" ? null : v)),
+    .transform((v) => (v === "" ? null : v))
+    .refine(
+      (v) => !v || v.startsWith("https://"),
+      "URL scene 3D Spline harus diawali https://"
+    ),
   aboutTitle: z.string().trim().min(2).max(180),
   aboutSubtitle: z.string().trim().max(500).default(""),
   highlights: z.array(highlightItemSchema).min(1).max(6),
@@ -64,15 +75,6 @@ export async function GET() {
         },
       });
     }
-
-    const session = await getAdminSession();
-    await recordAuditLog({
-      action: "CMS_UPDATED",
-      entityType: "StoreSetting",
-      entityId: "default",
-      summary: `Memperbarui konten website CMS (${setting.storeName})`,
-      session,
-    });
 
     return NextResponse.json({
       cms: {
@@ -147,15 +149,6 @@ export async function PATCH(request: Request) {
         highlightsJson: d.highlights as unknown as object,
         footerTagline: d.footerTagline,
       },
-    });
-
-    const session = await getAdminSession();
-    await recordAuditLog({
-      action: "CMS_UPDATED",
-      entityType: "StoreSetting",
-      entityId: "default",
-      summary: `Memperbarui konten website CMS (${setting.storeName})`,
-      session,
     });
 
     return NextResponse.json({

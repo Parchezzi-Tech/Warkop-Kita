@@ -40,7 +40,15 @@ export const productCreateSchema = z.object({
     .trim()
     .optional()
     .nullable()
-    .transform((val) => (val === "" ? null : val)),
+    .transform((val) => (val === "" ? null : val))
+    .refine(
+      (val) =>
+        !val ||
+        val.startsWith("https://") ||
+        val.startsWith("/uploads/") ||
+        /^data:image\/(jpeg|png|webp|avif);base64,/.test(val),
+      "URL foto menu harus menggunakan https://, /uploads/, atau format gambar yang valid."
+    ),
   variants: z.array(z.string().trim().min(1)).optional().default([]),
   addons: z.array(productAddonSchema).optional().default([]),
   isAvailable: z.boolean().optional().default(true),

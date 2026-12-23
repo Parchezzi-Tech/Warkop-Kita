@@ -12,6 +12,43 @@ const ALLOWED_TYPES: Record<string, string> = {
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_INLINE_BYTES = 1.5 * 1024 * 1024; // 1.5 MB fallback when no Storage bucket on Vercel
 
+function detectImageSignature(buf: Buffer): string | null {
+  if (buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return "image/jpeg";
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  // AVIF: ....ftypavif / ....ftypavis
+  if (
+    buf.subarray(4, 8).toString("ascii") === "ftyp" &&
+    (buf.subarray(8, 12).toString("ascii") === "avif" ||
+      buf.subarray(8, 12).toString("ascii") === "avis")
+  ) {
+    return "image/avif";
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
@@ -41,6 +78,18 @@ export async function POST(request: Request) {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
+
+    // Validasi magic bytes asli file untuk mencegah spoofing MIME (misal HTML/SVG/EXE)
+    const detectedType = detectImageSignature(buffer);
+    if (!detectedType || !ALLOWED_TYPES[detectedType]) {
+      return NextResponse.json(
+        {
+          error:
+            "Isi file tidak cocok dengan format gambar yang valid (JPG, PNG, WEBP, atau AVIF).",
+        },
+        { status: 400 }
+      );
+    }
 
     const safeBase = file.name
       .replace(/\.[^.]+$/, "")

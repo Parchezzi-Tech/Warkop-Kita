@@ -23,6 +23,18 @@ function isSystemAdminOnlyApi(pathname: string): boolean {
   );
 }
 
+// API yang boleh diakses BARISTA (hanya baca antrean & ubah status seduh, tanpa data keuangan)
+function isBaristaAllowedApi(pathname: string, method: string): boolean {
+  if (pathname === "/api/admin/orders" && method === "GET") return true;
+  if (
+    /^\/api\/admin\/orders\/[^/]+$/.test(pathname) &&
+    (method === "GET" || method === "PATCH")
+  ) {
+    return true;
+  }
+  return false;
+}
+
 // API khusus Pemilik & Admin Sistem (tidak boleh diakses Kasir/Barista)
 function isManagementApi(pathname: string, method: string): boolean {
   if (pathname.startsWith("/api/admin/overview")) return true;
@@ -92,6 +104,17 @@ export async function middleware(request: NextRequest) {
     if (isSystemAdminOnlyApi(pathname) && session.role !== "ADMIN") {
       return NextResponse.json(
         { error: "Akses ditolak. Fitur ini khusus Admin Sistem." },
+        { status: 403 }
+      );
+    }
+
+    // BARISTA hanya boleh mengakses antrean dapur, bukan keuangan/kasir/pelanggan
+    if (
+      session.role === "BARISTA" &&
+      !isBaristaAllowedApi(pathname, request.method.toUpperCase())
+    ) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Akun Barista hanya dapat mengakses Layar Dapur." },
         { status: 403 }
       );
     }

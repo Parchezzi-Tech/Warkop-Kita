@@ -57,6 +57,41 @@ export async function PATCH(
     }
 
     const session = await getAdminSession();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Sesi berakhir atau akun tidak aktif." },
+        { status: 401 }
+      );
+    }
+
+    // Batasi BARISTA agar hanya dapat mengubah status produksi dapur (tidak boleh diskon/batal/lunas)
+    if (session.role === "BARISTA") {
+      const hasForbiddenFields =
+        parsed.data.paymentStatus !== undefined ||
+        parsed.data.paymentMethod !== undefined ||
+        parsed.data.discountType !== undefined ||
+        parsed.data.discountValue !== undefined ||
+        parsed.data.cashReceived !== undefined ||
+        parsed.data.cashAmount !== undefined ||
+        parsed.data.nonCashAmount !== undefined ||
+        parsed.data.orderType !== undefined ||
+        parsed.data.tableOrAddress !== undefined ||
+        (parsed.data.orderStatus !== undefined &&
+          !["PREPARING", "READY", "COMPLETED"].includes(
+            parsed.data.orderStatus
+          ));
+
+      if (hasForbiddenFields) {
+        return NextResponse.json(
+          {
+            error:
+              "Akses ditolak. Barista hanya dapat memperbarui status pembuatan pesanan.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const auditEvents: Array<{ action: AuditActionType; summary: string }> = [];
 
     const updatedOrder = await prisma.$transaction(async (tx) => {
