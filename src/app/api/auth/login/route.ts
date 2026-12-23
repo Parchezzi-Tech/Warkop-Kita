@@ -85,12 +85,10 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("[POST /api/auth/login] Error:", error);
-    return NextResponse.json(
-      {
-        error:
-          "Gagal memproses login. Pastikan koneksi database PostgreSQL aktif.",
-      },
-      { status: 500 }
-    );
+    const detail =
+      error instanceof Error && error.message.includes("JWT_SECRET")
+        ? "Konfigurasi kunci sesi (JWT_SECRET) belum diatur di server."
+        : "Gagal memproses login. Pastikan koneksi database PostgreSQL aktif.";
+    return NextResponse.json({ error: detail }, { status: 500 });
   }
 }
