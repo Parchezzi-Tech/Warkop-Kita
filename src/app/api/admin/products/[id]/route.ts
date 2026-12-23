@@ -81,6 +81,7 @@ export async function PATCH(
     if (parsed.data.stock !== undefined) data.stock = parsed.data.stock;
     if (parsed.data.image !== undefined) data.image = parsed.data.image;
     if (parsed.data.variants !== undefined) data.variants = parsed.data.variants;
+    if (parsed.data.addons !== undefined) data.addons = parsed.data.addons;
     if (parsed.data.isAvailable !== undefined) {
       data.isAvailable = parsed.data.isAvailable;
     }

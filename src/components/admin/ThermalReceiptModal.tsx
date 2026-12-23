@@ -52,13 +52,28 @@ export default function ThermalReceiptModal({
       ? order.subtotalAmount
       : order.totalAmount + discountAmount;
 
+  const resolvedCashReceived =
+    typeof cashReceived === "number" && cashReceived > 0
+      ? cashReceived
+      : order.cashReceived && order.cashReceived > 0
+        ? order.cashReceived
+        : null;
+
+  const cashTarget =
+    order.paymentMethod === "SPLIT"
+      ? order.cashAmount || 0
+      : order.totalAmount;
+
   const changeAmount =
-    order.paymentMethod === "CASH" &&
+    (order.paymentMethod === "CASH" || order.paymentMethod === "SPLIT") &&
     order.paymentStatus === "PAID" &&
-    typeof cashReceived === "number" &&
-    cashReceived >= order.totalAmount
-      ? cashReceived - order.totalAmount
-      : null;
+    resolvedCashReceived !== null &&
+    resolvedCashReceived >= cashTarget &&
+    cashTarget > 0
+      ? resolvedCashReceived - cashTarget
+      : typeof order.changeAmount === "number" && order.changeAmount > 0
+        ? order.changeAmount
+        : null;
 
   const isSmall = paperSize === "58mm";
 
@@ -182,34 +197,44 @@ export default function ThermalReceiptModal({
             style={{ borderBottom: "1px dashed #222222", color: "#111111" }}
             className="space-y-2 pb-2.5"
           >
-            {order.items.map((item) => (
-              <div key={item.id}>
-                <p
-                  style={{ color: "#000000" }}
-                  className="font-bold leading-tight"
-                >
-                  {item.productName}
-                </p>
-                {item.variant && (
-                  <p style={{ color: "#444444" }} className="text-[10px]">
-                    {item.variant}
+            {order.items.map((item) => {
+              const addonList = Array.isArray(item.addons)
+                ? (item.addons as Array<{ name: string; price: number }>)
+                : [];
+              return (
+                <div key={item.id}>
+                  <p
+                    style={{ color: "#000000" }}
+                    className="font-bold leading-tight"
+                  >
+                    {item.productName}
                   </p>
-                )}
-                <div className="flex justify-between gap-2 text-[10px]">
-                  <span>
-                    {item.quantity} x {formatIDR(item.unitPrice)}
-                  </span>
-                  <span className="shrink-0 font-semibold">
-                    {formatIDR(item.subtotal)}
-                  </span>
+                  {item.variant && (
+                    <p style={{ color: "#444444" }} className="text-[10px]">
+                      {item.variant}
+                    </p>
+                  )}
+                  {addonList.length > 0 && (
+                    <p style={{ color: "#444444" }} className="text-[10px]">
+                      + {addonList.map((a) => `${a.name} (${formatIDR(a.price)})`).join(", ")}
+                    </p>
+                  )}
+                  <div className="flex justify-between gap-2 text-[10px]">
+                    <span>
+                      {item.quantity} x {formatIDR(item.unitPrice)}
+                    </span>
+                    <span className="shrink-0 font-semibold">
+                      {formatIDR(item.subtotal)}
+                    </span>
+                  </div>
+                  {item.notes && (
+                    <p style={{ color: "#333333" }} className="text-[10px] italic">
+                      * {item.notes}
+                    </p>
+                  )}
                 </div>
-                {item.notes && (
-                  <p style={{ color: "#333333" }} className="text-[10px] italic">
-                    * {item.notes}
-                  </p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Totals */}
@@ -225,10 +250,8 @@ export default function ThermalReceiptModal({
                 </div>
                 <div className="flex justify-between text-[10px]">
                   <span>
-                    Diskon
-                    {order.discountType === "PERCENT"
-                      ? ` (${order.discountValue}%)`
-                      : ""}
+                    {order.promoName ||
+                      `Diskon${order.discountType === "PERCENT" ? ` (${order.discountValue}%)` : ""}`}
                   </span>
                   <span>-{formatIDR(discountAmount)}</span>
                 </div>
@@ -257,17 +280,38 @@ export default function ThermalReceiptModal({
                 </span>
               </div>
             )}
-            {changeAmount !== null && typeof cashReceived === "number" && (
+            {order.paymentStatus === "PAID" &&
+              order.paymentMethod === "SPLIT" && (
+                <>
+                  <div className="flex justify-between text-[10px]">
+                    <span>• Tunai</span>
+                    <span>{formatIDR(order.cashAmount || 0)}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span>• {order.nonCashMethod || "QRIS"}</span>
+                    <span>{formatIDR(order.nonCashAmount || 0)}</span>
+                  </div>
+                </>
+              )}
+            {changeAmount !== null && resolvedCashReceived !== null && (
               <>
                 <div className="flex justify-between text-[10px]">
-                  <span>Tunai</span>
-                  <span>{formatIDR(cashReceived)}</span>
+                  <span>Diterima</span>
+                  <span>{formatIDR(resolvedCashReceived)}</span>
                 </div>
                 <div className="flex justify-between text-[10px] font-bold">
                   <span>Kembali</span>
                   <span>{formatIDR(changeAmount)}</span>
                 </div>
               </>
+            )}
+            {order.customer && (
+              <div className="flex justify-between pt-1 text-[10px]">
+                <span>Member ({order.customer.phone})</span>
+                <span className="font-semibold">
+                  Stamp {order.customer.stamps}/10
+                </span>
+              </div>
             )}
             {order.notes && (
               <p style={{ color: "#333333" }} className="pt-1 text-[10px] italic">

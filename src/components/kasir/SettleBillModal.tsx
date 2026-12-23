@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Banknote, Building2, Loader2, QrCode, X } from "lucide-react";
+import { Banknote, Building2, Layers, Loader2, QrCode, X } from "lucide-react";
 import { formatIDR, ORDER_TYPE_LABELS } from "@/lib/format";
 import { PrintableOrder } from "@/lib/print";
 
@@ -17,8 +17,12 @@ export default function SettleBillModal({
   onSettled,
 }: SettleBillModalProps) {
   const [paymentMethod, setPaymentMethod] = useState<
-    "CASH" | "QRIS" | "TRANSFER"
+    "CASH" | "QRIS" | "TRANSFER" | "SPLIT"
   >("CASH");
+  const [splitCashInput, setSplitCashInput] = useState<string>("");
+  const [splitNonCashMethod, setSplitNonCashMethod] = useState<
+    "QRIS" | "TRANSFER"
+  >("QRIS");
   const [discountType, setDiscountType] = useState<"NONE" | "FIXED" | "PERCENT">(
     (order?.discountType as "NONE" | "FIXED" | "PERCENT") || "NONE"
   );
@@ -50,6 +54,12 @@ export default function SettleBillModal({
   }, [subtotal, discountType, parsedDiscount]);
 
   const finalTotal = Math.max(0, subtotal - discountAmount);
+  const splitCashAmount = Math.min(
+    Math.max(Number(splitCashInput) || 0, 0),
+    finalTotal
+  );
+  const splitNonCashAmount = Math.max(0, finalTotal - splitCashAmount);
+
   const parsedCash = Number(cashTendered) || 0;
   const changeAmount =
     paymentMethod === "CASH" && parsedCash >= finalTotal
@@ -61,6 +71,11 @@ export default function SettleBillModal({
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     if (!order) return;
+    if (paymentMethod === "SPLIT" && (splitCashAmount <= 0 || splitNonCashAmount <= 0)) {
+      setError("Masukkan nominal porsi tunai yang lebih besar dari Rp 0 dan lebih kecil dari total tagihan.");
+      return;
+    }
+
     setError(null);
     setSubmitting(true);
 
@@ -71,6 +86,32 @@ export default function SettleBillModal({
         body: JSON.stringify({
           paymentStatus: "PAID",
           paymentMethod,
+          cashReceived:
+            paymentMethod === "CASH"
+              ? parsedCash >= finalTotal
+                ? parsedCash
+                : finalTotal
+              : paymentMethod === "SPLIT"
+                ? splitCashAmount
+                : 0,
+          cashAmount:
+            paymentMethod === "SPLIT"
+              ? splitCashAmount
+              : paymentMethod === "CASH"
+                ? finalTotal
+                : 0,
+          nonCashAmount:
+            paymentMethod === "SPLIT"
+              ? splitNonCashAmount
+              : paymentMethod === "CASH"
+                ? 0
+                : finalTotal,
+          nonCashMethod:
+            paymentMethod === "SPLIT"
+              ? splitNonCashMethod
+              : paymentMethod === "QRIS" || paymentMethod === "TRANSFER"
+                ? paymentMethod
+                : null,
           discountType,
           discountValue: discountType === "NONE" ? 0 : parsedDiscount,
           ...(markCompleted ? { orderStatus: "COMPLETED" } : {}),
@@ -97,7 +138,7 @@ export default function SettleBillModal({
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4">
       <form
         onSubmit={handleConfirm}
-        className="w-full max-w-md space-y-4 rounded-lg border border-line-strong bg-surface p-5"
+        className="max-h-[92vh] w-full max-w-md space-y-4 overflow-y-auto rounded-lg border border-line-strong bg-surface p-5"
       >
         <div className="flex items-start justify-between border-b border-line pb-3">
           <div>
@@ -189,11 +230,12 @@ export default function SettleBillModal({
           <p className="text-xs font-medium text-fg-secondary">
             Cara Pembayaran
           </p>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {[
               { value: "CASH" as const, label: "Tunai", icon: Banknote },
               { value: "QRIS" as const, label: "QRIS", icon: QrCode },
               { value: "TRANSFER" as const, label: "Transfer", icon: Building2 },
+              { value: "SPLIT" as const, label: "Campuran", icon: Layers },
             ].map((opt) => {
               const Icon = opt.icon;
               const active = paymentMethod === opt.value;
@@ -202,13 +244,13 @@ export default function SettleBillModal({
                   key={opt.value}
                   type="button"
                   onClick={() => setPaymentMethod(opt.value)}
-                  className={`flex flex-col items-center gap-1 rounded-md border py-2 text-xs font-medium transition-colors ${
+                  className={`flex flex-col items-center gap-1 rounded-md border py-2 text-[11px] font-medium transition-colors ${
                     active
                       ? "border-fg bg-surface-elevated text-fg"
                       : "border-line bg-canvas text-fg-muted hover:text-fg-secondary"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                   <span>{opt.label}</span>
                 </button>
               );
@@ -234,6 +276,7 @@ export default function SettleBillModal({
             <div className="flex flex-wrap gap-1.5">
               {[
                 { label: "Uang Pas", val: finalTotal },
+                { label: "20rb", val: 20000 },
                 { label: "50rb", val: 50000 },
                 { label: "100rb", val: 100000 },
                 { label: "200rb", val: 200000 },
@@ -256,6 +299,47 @@ export default function SettleBillModal({
                 </span>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Split Payment */}
+        {paymentMethod === "SPLIT" && (
+          <div className="space-y-2.5 rounded-md border border-line bg-canvas p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-fg-muted">Bayar Tunai (Rp)</label>
+              <input
+                type="number"
+                min={0}
+                max={finalTotal}
+                step={1000}
+                value={splitCashInput}
+                onChange={(e) => setSplitCashInput(e.target.value)}
+                placeholder="cth: 50000"
+                className="w-32 rounded border border-line bg-surface px-2.5 py-1 text-right font-mono text-xs text-fg focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-fg-muted">Sisa Non-Tunai</span>
+              <span className="font-mono font-semibold text-sky-300">
+                {formatIDR(splitNonCashAmount)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(["QRIS", "TRANSFER"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setSplitNonCashMethod(m)}
+                  className={`rounded border py-1 text-[11px] font-medium ${
+                    splitNonCashMethod === m
+                      ? "border-fg bg-surface-elevated text-fg"
+                      : "border-line bg-surface text-fg-muted"
+                  }`}
+                >
+                  Sisa via {m}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

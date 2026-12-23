@@ -5,18 +5,22 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
+  Award,
   BarChart3,
   Bell,
   BellOff,
+  ChefHat,
   ClipboardCheck,
   ClipboardList,
   Coffee,
+  Database,
   FileEdit,
   Home,
   LogOut,
   Mail,
   MapPin,
   Menu,
+  Package,
   Receipt,
   Shield,
   Terminal,
@@ -57,10 +61,18 @@ const NAV_CATEGORIES: NavCategory[] = [
       { href: "/admin/orders", label: "Daftar Pesanan", icon: ClipboardList },
       { href: "/admin/messages", label: "Kotak Masuk", icon: Mail },
       { href: "/admin/products", label: "Menu & Stok", icon: Coffee },
+      { href: "/admin/promos", label: "Paket & Promo", icon: Package },
+      { href: "/admin/customers", label: "Pelanggan Tetap", icon: Award },
       {
         href: "/kasir",
         label: "Halaman Khusus Kasir",
         icon: Receipt,
+        externalFeel: true,
+      },
+      {
+        href: "/dapur",
+        label: "Layar Dapur / Barista",
+        icon: ChefHat,
         externalFeel: true,
       },
     ],
@@ -102,6 +114,7 @@ const NAV_CATEGORIES: NavCategory[] = [
     adminOnly: true,
     items: [
       { href: "/admin/users", label: "Akun & Hak Akses", icon: Users },
+      { href: "/admin/backup", label: "Backup & Sistem", icon: Database },
     ],
   },
 ];
@@ -115,6 +128,10 @@ function getPageBreadcrumb(pathname: string): { category: string; title: string 
     return { category: "Operasional", title: "Kotak Masuk" };
   if (pathname.startsWith("/admin/products"))
     return { category: "Operasional", title: "Menu & Stok" };
+  if (pathname.startsWith("/admin/promos"))
+    return { category: "Operasional", title: "Paket & Promo" };
+  if (pathname.startsWith("/admin/customers"))
+    return { category: "Operasional", title: "Pelanggan Tetap" };
   if (pathname.startsWith("/admin/finance"))
     return { category: "Keuangan & Laporan", title: "Pengeluaran & Tutup Kasir" };
   if (pathname.startsWith("/admin/reports"))
@@ -129,6 +146,8 @@ function getPageBreadcrumb(pathname: string): { category: string; title: string 
     return { category: "Website & CMS", title: "Log Sistem" };
   if (pathname.startsWith("/admin/users"))
     return { category: "Pengaturan Sistem", title: "Akun & Hak Akses" };
+  if (pathname.startsWith("/admin/backup"))
+    return { category: "Pengaturan Sistem", title: "Backup & Sistem" };
   return { category: "Panel", title: "Pengelola" };
 }
 
@@ -381,7 +400,7 @@ export default function AdminShell({
             className="fixed inset-0 bg-black/70"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 flex w-68 max-w-[84vw] flex-col border-r border-line bg-surface p-4">
+          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-line bg-surface p-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div>
                 <span className="block text-sm font-semibold text-fg">
@@ -417,33 +436,33 @@ export default function AdminShell({
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-canvas/95 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line bg-canvas/95 px-3 backdrop-blur-md sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-md border border-line bg-surface p-1.5 text-fg-secondary lg:hidden"
+              className="shrink-0 rounded-md border border-line bg-surface p-2 text-fg-secondary lg:hidden"
               aria-label="Buka menu"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="hidden text-fg-muted sm:inline">
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              <span className="hidden shrink-0 text-fg-muted sm:inline">
                 {breadcrumb.category}
               </span>
-              <span className="hidden text-fg-muted sm:inline">/</span>
-              <span className="text-sm font-medium text-fg">
+              <span className="hidden shrink-0 text-fg-muted sm:inline">/</span>
+              <span className="truncate text-sm font-medium text-fg">
                 {breadcrumb.title}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setSoundEnabled((p) => !p)}
               title="Bunyi notifikasi pesanan baru"
-              className="admin-btn-secondary p-1.5"
+              className="admin-btn-secondary p-2 sm:p-1.5"
             >
               {soundEnabled ? (
                 <Bell className="h-4 w-4 text-fg" />
@@ -451,37 +470,42 @@ export default function AdminShell({
                 <BellOff className="h-4 w-4 text-fg-muted" />
               )}
             </button>
-            <Link href="/kasir" className="admin-btn-primary py-1.5 text-xs">
+            <Link href="/kasir" className="admin-btn-primary px-2.5 py-1.5 text-xs sm:px-3.5">
               <Receipt className="h-3.5 w-3.5" />
-              <span>Buka Kasir</span>
+              <span className="hidden sm:inline">Buka Kasir</span>
+              <span className="sm:hidden">Kasir</span>
             </Link>
           </div>
         </header>
 
         {/* Realtime New Order Toast */}
         {toastMsg && (
-          <div className="fixed right-5 top-16 z-50 flex items-center gap-3 rounded-lg border border-emerald-500/40 bg-surface-elevated px-4 py-3 text-xs text-fg shadow-xl">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>{toastMsg}</span>
-            <Link
-              href="/admin/orders"
-              onClick={() => setToastMsg(null)}
-              className="font-semibold underline"
-            >
-              Tindak Sekarang
-            </Link>
-            <button
-              type="button"
-              onClick={() => setToastMsg(null)}
-              className="text-fg-muted hover:text-fg"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+          <div className="fixed left-3 right-3 top-16 z-50 flex items-center justify-between gap-3 rounded-lg border border-emerald-500/40 bg-surface-elevated px-4 py-3 text-xs text-fg shadow-xl sm:left-auto sm:right-5 sm:max-w-md">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-ping" />
+              <span className="truncate">{toastMsg}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2.5">
+              <Link
+                href="/admin/orders"
+                onClick={() => setToastMsg(null)}
+                className="font-semibold underline"
+              >
+                Tindak
+              </Link>
+              <button
+                type="button"
+                onClick={() => setToastMsg(null)}
+                className="text-fg-muted hover:text-fg"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
-        <main className="flex-1">
-          <div className="mx-auto w-full max-w-[1520px] px-4 py-6 sm:px-6">
+        <main className="flex-1 overflow-x-hidden">
+          <div className="mx-auto w-full max-w-[1520px] px-3 py-5 sm:px-6 sm:py-6">
             {children}
           </div>
         </main>

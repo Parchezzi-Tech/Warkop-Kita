@@ -9,6 +9,7 @@ import {
   Clock,
   Flame,
   Loader2,
+  MessageCircle,
   Plus,
   Printer,
   Scissors,
@@ -25,7 +26,9 @@ import {
   PAYMENT_STATUS_LABELS,
 } from "@/lib/format";
 import {
+  buildShiftClosingWhatsAppUrl,
   getSavedPaperSize,
+  PrintableClosing,
   PrintableOrder,
   printShiftClosingReport,
 } from "@/lib/print";
@@ -101,6 +104,10 @@ export default function KasirDrawer({
   const [closingSummary, setClosingSummary] = useState<ClosingSummary | null>(
     null
   );
+  const [ownerWhatsApp, setOwnerWhatsApp] = useState("");
+  const [storeName, setStoreName] = useState("Warkop Kita");
+  const [lastSavedClosing, setLastSavedClosing] =
+    useState<PrintableClosing | null>(null);
   const [openingCash, setOpeningCash] = useState("0");
   const [actualCash, setActualCash] = useState("");
   const [closingNotes, setClosingNotes] = useState("");
@@ -113,6 +120,8 @@ export default function KasirDrawer({
       if (res.ok) {
         const data = await res.json();
         setClosingSummary(data.current || null);
+        setOwnerWhatsApp(data.ownerWhatsApp || "");
+        setStoreName(data.storeName || "Warkop Kita");
       }
     } catch {
       // ignore
@@ -192,6 +201,7 @@ export default function KasirDrawer({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal menyimpan tutup kasir.");
+      setLastSavedClosing(data.closing);
       setClosingMsg("Laporan tutup kasir tersimpan & siap dicetak.");
       setActualCash("");
       setClosingNotes("");
@@ -680,9 +690,24 @@ export default function KasirDrawer({
                 </div>
 
                 {closingMsg && (
-                  <p className="rounded bg-surface-elevated px-3 py-2 text-xs text-emerald-300">
-                    {closingMsg}
-                  </p>
+                  <div className="space-y-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-200">
+                    <p>{closingMsg}</p>
+                    {lastSavedClosing && (
+                      <a
+                        href={buildShiftClosingWhatsAppUrl(
+                          lastSavedClosing,
+                          ownerWhatsApp,
+                          storeName
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-emerald-400 px-3 py-2 text-xs font-semibold text-canvas hover:bg-emerald-300"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Kirim Ringkasan Shift ke WA Pemilik</span>
+                      </a>
+                    )}
+                  </div>
                 )}
 
                 {closingSummary && (

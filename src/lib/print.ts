@@ -23,16 +23,26 @@ export interface PrintableOrder {
   discountType?: string;
   discountValue?: number;
   discountAmount?: number;
+  promoName?: string | null;
   totalAmount: number;
   paymentMethod: string;
+  cashReceived?: number;
+  changeAmount?: number;
+  cashAmount?: number;
+  nonCashAmount?: number;
+  nonCashMethod?: string | null;
+  stampsEarned?: number;
+  stampsRedeemed?: number;
   paymentStatus: string;
   notes: string | null;
   createdAt: string;
   cashier?: { name: string } | null;
+  customer?: { name: string; phone: string; stamps: number } | null;
   items: Array<{
     id: string;
     productName: string;
     variant: string | null;
+    addons?: Array<{ name: string; price: number }> | unknown;
     quantity: number;
     unitPrice: number;
     subtotal: number;
@@ -185,13 +195,28 @@ export function printThermalReceipt(
   paperSize: PaperSize = getSavedPaperSize(),
   cashReceived?: number | null
 ): void {
+  const resolvedCashReceived =
+    typeof cashReceived === "number" && cashReceived > 0
+      ? cashReceived
+      : order.cashReceived && order.cashReceived > 0
+        ? order.cashReceived
+        : null;
+
+  const cashTarget =
+    order.paymentMethod === "SPLIT"
+      ? order.cashAmount || 0
+      : order.totalAmount;
+
   const changeAmount =
-    order.paymentMethod === "CASH" &&
+    (order.paymentMethod === "CASH" || order.paymentMethod === "SPLIT") &&
     order.paymentStatus === "PAID" &&
-    typeof cashReceived === "number" &&
-    cashReceived >= order.totalAmount
-      ? cashReceived - order.totalAmount
-      : null;
+    resolvedCashReceived !== null &&
+    resolvedCashReceived >= cashTarget &&
+    cashTarget > 0
+      ? resolvedCashReceived - cashTarget
+      : typeof order.changeAmount === "number" && order.changeAmount > 0
+        ? order.changeAmount
+        : null;
 
   const serviceLabel = `${ORDER_TYPE_LABELS[order.orderType] || order.orderType}${
     order.tableOrAddress ? ` (${order.tableOrAddress})` : ""
@@ -204,36 +229,56 @@ export function printThermalReceipt(
       : order.totalAmount + discountAmount;
 
   const itemsHtml = order.items
-    .map(
-      (item) => `
+    .map((item) => {
+      const addonList = Array.isArray(item.addons)
+        ? (item.addons as Array<{ name: string; price: number }>)
+        : [];
+      const addonsHtml =
+        addonList.length > 0
+          ? `<div class="muted">+ ${escapeHtml(addonList.map((a) => `${a.name} (${formatIDR(a.price)})`).join(", "))}</div>`
+          : "";
+      return `
       <div class="item">
         <div class="item-name">${escapeHtml(item.productName)}</div>
         ${item.variant ? `<div class="muted">${escapeHtml(item.variant)}</div>` : ""}
+        ${addonsHtml}
         <div class="row">
           <span>${item.quantity} x ${escapeHtml(formatIDR(item.unitPrice))}</span>
           <span class="bold">${escapeHtml(formatIDR(item.subtotal))}</span>
         </div>
         ${item.notes ? `<div class="note">* ${escapeHtml(item.notes)}</div>` : ""}
       </div>
-    `
-    )
+    `;
+    })
     .join("");
 
   const discountHtml =
     discountAmount > 0
       ? `
       <div class="row"><span>Subtotal</span><span>${escapeHtml(formatIDR(subtotalAmount))}</span></div>
-      <div class="row"><span>Diskon${order.discountType === "PERCENT" ? ` (${order.discountValue}%)` : ""}</span><span>-${escapeHtml(formatIDR(discountAmount))}</span></div>
+      <div class="row"><span>${escapeHtml(order.promoName || `Diskon${order.discountType === "PERCENT" ? ` (${order.discountValue}%)` : ""}`)}</span><span>-${escapeHtml(formatIDR(discountAmount))}</span></div>
+    `
+      : "";
+
+  const splitHtml =
+    order.paymentStatus === "PAID" && order.paymentMethod === "SPLIT"
+      ? `
+      <div class="row"><span>Bayar Tunai</span><span>${escapeHtml(formatIDR(order.cashAmount || 0))}</span></div>
+      <div class="row"><span>Bayar ${escapeHtml(order.nonCashMethod || "QRIS")}</span><span>${escapeHtml(formatIDR(order.nonCashAmount || 0))}</span></div>
     `
       : "";
 
   const cashHtml =
-    changeAmount !== null && typeof cashReceived === "number"
+    changeAmount !== null && resolvedCashReceived !== null
       ? `
-      <div class="row"><span>Tunai</span><span>${escapeHtml(formatIDR(cashReceived))}</span></div>
+      <div class="row"><span>Uang Diterima</span><span>${escapeHtml(formatIDR(resolvedCashReceived))}</span></div>
       <div class="row bold"><span>Kembalian</span><span>${escapeHtml(formatIDR(changeAmount))}</span></div>
     `
       : "";
+
+  const customerStampHtml = order.customer
+    ? `<div class="divider"></div><div class="row muted"><span>Member (${escapeHtml(order.customer.phone)})</span><span class="bold">Stamp: ${order.customer.stamps}/10</span></div>`
+    : "";
 
   const html = `<!DOCTYPE html>
 <html lang="id">
@@ -271,7 +316,9 @@ export function printThermalReceipt(
         ? `<div class="row"><span>Pembayaran</span><span class="bold">${escapeHtml(PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod)}</span></div>`
         : ""
     }
+    ${splitHtml}
     ${cashHtml}
+    ${customerStampHtml}
     ${order.notes ? `<div class="note" style="margin-top:4px;">Catatan: ${escapeHtml(order.notes)}</div>` : ""}
     <div class="divider"></div>
     <div class="footer">
@@ -356,15 +403,19 @@ export function printKitchenTicket(
   }`;
 
   const itemsHtml = order.items
-    .map(
-      (item) => `
+    .map((item) => {
+      const addonList = Array.isArray(item.addons)
+        ? (item.addons as Array<{ name: string; price: number }>)
+        : [];
+      return `
       <div class="k-item">
         <div class="k-title">${item.quantity}x ${escapeHtml(item.productName)}</div>
         ${item.variant ? `<div class="k-variant">Pilihan: ${escapeHtml(item.variant)}</div>` : ""}
+        ${addonList.length > 0 ? `<div class="k-variant">Tambahan: ${escapeHtml(addonList.map((a) => a.name).join(", "))}</div>` : ""}
         ${item.notes ? `<div class="k-note">CATATAN: ${escapeHtml(item.notes)}</div>` : ""}
       </div>
-    `
-    )
+    `;
+    })
     .join("");
 
   const html = `<!DOCTYPE html>
@@ -437,4 +488,57 @@ export function printKitchenTicket(
 </html>`;
 
   printHtmlInHiddenIframe(html);
+}
+
+/**
+ * Membuat tautan WhatsApp 1-klik berisi ringkasan laporan Tutup Kasir untuk Pemilik.
+ */
+export function buildShiftClosingWhatsAppUrl(
+  closing: PrintableClosing,
+  ownerPhone: string,
+  storeName = "Warkop Kita"
+): string {
+  const cleanPhone = (ownerPhone || "").replace(/[^0-9]/g, "");
+  const normalizedPhone = cleanPhone.startsWith("0")
+    ? `62${cleanPhone.slice(1)}`
+    : cleanPhone;
+
+  const statusEmoji =
+    closing.difference === 0
+      ? "✅ PAS (Sesuai)"
+      : closing.difference > 0
+        ? `ℹ️ LEBIH +${formatIDR(closing.difference)}`
+        : `⚠️ KURANG ${formatIDR(closing.difference)}`;
+
+  const lines = [
+    `*LAPORAN TUTUP KASIR — ${storeName.toUpperCase()}*`,
+    `Periode: ${formatDateTime(closing.periodStart)} s/d ${formatDateTime(closing.closedAt)}`,
+    `Petugas: ${closing.closedBy?.name || "Kasir"}`,
+    `Jumlah Transaksi Lunas: ${closing.ordersCount}`,
+    ``,
+    `*RINCIAN PENJUALAN*`,
+    `• Tunai: ${formatIDR(closing.cashSales)}`,
+    `• QRIS: ${formatIDR(closing.qrisSales)}`,
+    `• Transfer: ${formatIDR(closing.transferSales)}`,
+    ...(closing.totalDiscount > 0
+      ? [`• Total Diskon: -${formatIDR(closing.totalDiscount)}`]
+      : []),
+    `*Total Omzet Shift: ${formatIDR(closing.totalSales)}*`,
+    ``,
+    `*REKAP LACI & PENGELUARAN*`,
+    `• Modal Awal Laci: ${formatIDR(closing.openingCash)}`,
+    `• Pengeluaran Laci Tunai: -${formatIDR(closing.cashExpenses)}`,
+    ...(closing.otherExpenses > 0
+      ? [`• Pengeluaran Transfer: -${formatIDR(closing.otherExpenses)}`]
+      : []),
+    `• Kas Seharusnya: ${formatIDR(closing.expectedCash)}`,
+    `• Uang Fisik di Laci: ${formatIDR(closing.actualCash)}`,
+    `*Selisih Laci: ${statusEmoji}*`,
+    ...(closing.notes ? [``, `Catatan: ${closing.notes}`] : []),
+  ];
+
+  const text = encodeURIComponent(lines.join("\n"));
+  return normalizedPhone
+    ? `https://wa.me/${normalizedPhone}?text=${text}`
+    : `https://wa.me/?text=${text}`;
 }

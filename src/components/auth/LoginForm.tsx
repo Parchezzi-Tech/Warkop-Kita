@@ -36,14 +36,26 @@ export default function LoginForm() {
 
       const role = data.user?.role;
       const isMgmt = role === "ADMIN" || role === "OWNER";
-      let target = isMgmt ? "/admin" : "/kasir";
+      let target = isMgmt
+        ? "/admin"
+        : role === "BARISTA"
+          ? "/dapur"
+          : "/kasir";
       if (
         nextPath &&
         isMgmt &&
-        (nextPath.startsWith("/admin") || nextPath.startsWith("/kasir"))
+        (nextPath.startsWith("/admin") ||
+          nextPath.startsWith("/kasir") ||
+          nextPath.startsWith("/dapur"))
       ) {
         target = nextPath;
-      } else if (nextPath && !isMgmt && nextPath.startsWith("/kasir")) {
+      } else if (
+        nextPath &&
+        role === "CASHIER" &&
+        (nextPath.startsWith("/kasir") || nextPath.startsWith("/dapur"))
+      ) {
+        target = nextPath;
+      } else if (nextPath && role === "BARISTA" && nextPath.startsWith("/dapur")) {
         target = nextPath;
       }
 

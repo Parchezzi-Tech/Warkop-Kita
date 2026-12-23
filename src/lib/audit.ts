@@ -20,7 +20,11 @@ export type AuditActionType =
   | "CMS_UPDATED"
   | "SETTINGS_UPDATED"
   | "USER_CHANGED"
-  | "USER_LOGIN";
+  | "USER_LOGIN"
+  | "SYSTEM_BACKUP"
+  | "PROMO_CHANGED"
+  | "BUNDLE_CHANGED"
+  | "CUSTOMER_CHANGED";
 
 export type AuditScope = "BUSINESS" | "SYSTEM";
 
@@ -186,6 +190,38 @@ export const AUDIT_ACTION_META: Record<
     group: "SYSTEM",
     techGroup: "AUTH",
     scope: "SYSTEM",
+  },
+  SYSTEM_BACKUP: {
+    label: "Backup Database",
+    techLabel: "Database Snapshot Exported",
+    dotClass: "bg-sky-400",
+    group: "SYSTEM",
+    techGroup: "CMS_CONFIG",
+    scope: "SYSTEM",
+  },
+  PROMO_CHANGED: {
+    label: "Atur Promo Jam",
+    techLabel: "Promo Rule Mutated",
+    dotClass: "bg-amber-400",
+    group: "INVENTORY",
+    techGroup: "OPERATIONAL",
+    scope: "BUSINESS",
+  },
+  BUNDLE_CHANGED: {
+    label: "Atur Paket Hemat",
+    techLabel: "Bundle Package Mutated",
+    dotClass: "bg-sky-400",
+    group: "INVENTORY",
+    techGroup: "OPERATIONAL",
+    scope: "BUSINESS",
+  },
+  CUSTOMER_CHANGED: {
+    label: "Data Pelanggan Tetap",
+    techLabel: "Customer Loyalty Updated",
+    dotClass: "bg-emerald-400",
+    group: "ORDERS",
+    techGroup: "OPERATIONAL",
+    scope: "BUSINESS",
   },
 };
 

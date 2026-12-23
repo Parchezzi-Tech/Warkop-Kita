@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL_POOLED")
+  directUrl = env("POSTGRES_URL")
 }
 
 enum UserRole {
@@ -28,6 +29,7 @@ enum PaymentMethod {
   CASH
   QRIS
   TRANSFER
+  SPLIT
 }
 
 enum PaymentStatus {
@@ -91,21 +93,23 @@ model Category {
 }
 
 model Product {
-  id          String      @id @default(cuid())
+  id          String       @id @default(cuid())
   name        String
-  slug        String      @unique
-  description String?     @db.Text
+  slug        String       @unique
+  description String?      @db.Text
   price       Int
-  costPrice   Int         @default(0)
-  stock       Int         @default(0)
-  image       String?     @db.Text
+  costPrice   Int          @default(0)
+  stock       Int          @default(0)
+  image       String?      @db.Text
   variants    Json?
-  isAvailable Boolean     @default(true)
+  addons      Json?
+  isAvailable Boolean      @default(true)
   categoryId  String
-  category    Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   orderItems  OrderItem[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  bundleItems BundleItem[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@index([categoryId])
   @@index([isAvailable, stock])
@@ -116,6 +120,8 @@ model Order {
   id             String        @id @default(cuid())
   orderCode      String        @unique
   customerName   String
+  customerId     String?
+  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   tableOrAddress String?
   orderType      OrderType     @default(DINE_IN)
   source         OrderSource   @default(POS)
@@ -123,8 +129,16 @@ model Order {
   discountType   DiscountType  @default(NONE)
   discountValue  Int           @default(0)
   discountAmount Int           @default(0)
+  promoName      String?
   totalAmount    Int
   paymentMethod  PaymentMethod @default(CASH)
+  cashReceived   Int           @default(0)
+  changeAmount   Int           @default(0)
+  cashAmount     Int           @default(0)
+  nonCashAmount  Int           @default(0)
+  nonCashMethod  String?
+  stampsEarned   Int           @default(0)
+  stampsRedeemed Int           @default(0)
   paymentStatus  PaymentStatus @default(PAID)
   orderStatus    OrderStatus   @default(PENDING)
   notes          String?       @db.Text
@@ -136,6 +150,7 @@ model Order {
 
   @@index([orderStatus])
   @@index([paymentStatus])
+  @@index([customerId])
   @@index([createdAt])
   @@map("orders")
 }
@@ -146,8 +161,11 @@ model OrderItem {
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId   String?
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  bundleId    String?
+  bundle      Bundle?  @relation(fields: [bundleId], references: [id], onDelete: SetNull)
   productName String
   variant     String?
+  addons      Json?
   quantity    Int
   unitPrice   Int
   unitCost    Int      @default(0)
@@ -156,6 +174,7 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+  @@index([bundleId])
   @@map("order_items")
 }
 
@@ -215,6 +234,7 @@ model StoreSetting {
   openingHours    String   @default("Setiap Hari, 07:00 – 22:00 WIB")
   phone           String   @default("+62 812-3456-7890")
   whatsappNumber  String   @default("6281234567890")
+  ownerWhatsApp   String?
   email           String   @default("halo@warkopkita.com")
   mapsUrl         String?  @db.Text
   latitude        Float?
@@ -254,4 +274,65 @@ model ContactMessage {
   @@index([status])
   @@index([createdAt])
   @@map("contact_messages")
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  phone       String   @unique
+  name        String
+  stamps      Int      @default(0)
+  totalVisits Int      @default(0)
+  totalSpent  Int      @default(0)
+  freeRedeems Int      @default(0)
+  notes       String?  @db.Text
+  orders      Order[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([name])
+  @@map("customers")
+}
+
+model Bundle {
+  id          String       @id @default(cuid())
+  name        String
+  description String?      @db.Text
+  price       Int
+  isActive    Boolean      @default(true)
+  items       BundleItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("bundles")
+}
+
+model BundleItem {
+  id        String  @id @default(cuid())
+  bundleId  String
+  bundle    Bundle  @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int     @default(1)
+
+  @@index([bundleId])
+  @@index([productId])
+  @@map("bundle_items")
+}
+
+model Promo {
+  id            String       @id @default(cuid())
+  name          String
+  description   String?      @db.Text
+  discountType  DiscountType @default(PERCENT)
+  discountValue Int          @default(10)
+  startTime     String       @default("07:00")
+  endTime       String       @default("11:00")
+  daysOfWeek    String       @default("0,1,2,3,4,5,6")
+  minOrder      Int          @default(0)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@map("promos")
 }

@@ -26,6 +26,11 @@ interface CategoryRow {
   _count?: { products: number };
 }
 
+interface AddonOption {
+  name: string;
+  price: number;
+}
+
 interface ProductRow {
   id: string;
   name: string;
@@ -36,6 +41,7 @@ interface ProductRow {
   stock: number;
   image: string | null;
   variants: string[] | null;
+  addons: AddonOption[] | null;
   isAvailable: boolean;
   categoryId: string;
   category: { id: string; name: string };
@@ -67,6 +73,9 @@ export default function AdminProductsPage() {
   const [pStock, setPStock] = useState("20");
   const [pImage, setPImage] = useState("");
   const [pVariantsText, setPVariantsText] = useState("");
+  const [pAddons, setPAddons] = useState<Array<{ name: string; price: string }>>(
+    []
+  );
   const [pAvailable, setPAvailable] = useState(true);
   const [pSubmitting, setPSubmitting] = useState(false);
 
@@ -96,6 +105,7 @@ export default function AdminProductsPage() {
         (p: ProductRow) => ({
           ...p,
           variants: Array.isArray(p.variants) ? p.variants : [],
+          addons: Array.isArray(p.addons) ? p.addons : [],
         })
       );
       setCategories(cats);
@@ -142,6 +152,7 @@ export default function AdminProductsPage() {
     setPStock("20");
     setPImage("");
     setPVariantsText("Panas, Es");
+    setPAddons([]);
     setPAvailable(true);
     setProductModalOpen(true);
   }
@@ -156,6 +167,12 @@ export default function AdminProductsPage() {
     setPStock(String(product.stock));
     setPImage(product.image || "");
     setPVariantsText((product.variants || []).join(", "));
+    setPAddons(
+      (product.addons || []).map((a) => ({
+        name: a.name,
+        price: String(a.price),
+      }))
+    );
     setPAvailable(product.isAvailable);
     setProductModalOpen(true);
   }
@@ -170,6 +187,13 @@ export default function AdminProductsPage() {
         .map((v) => v.trim())
         .filter(Boolean);
 
+      const addons = pAddons
+        .filter((a) => a.name.trim().length > 0)
+        .map((a) => ({
+          name: a.name.trim(),
+          price: Math.max(0, Math.round(Number(a.price) || 0)),
+        }));
+
       const payload = {
         name: pName.trim(),
         categoryId: pCategoryId,
@@ -179,6 +203,7 @@ export default function AdminProductsPage() {
         stock: Number(pStock),
         image: pImage.trim() || null,
         variants,
+        addons,
         isAvailable: pAvailable,
       };
 
@@ -428,7 +453,177 @@ export default function AdminProductsPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Product Cards */}
+          <div className="divide-y divide-line lg:hidden">
+            {filteredProducts.length === 0 ? (
+              <div className="px-4 py-10 text-center text-sm text-fg-muted">
+                Belum ada menu yang cocok.
+              </div>
+            ) : (
+              filteredProducts.map((product) => {
+                const isSaving = savingId === product.id;
+                const draft = stockDrafts[product.id] ?? String(product.stock);
+                const draftChanged =
+                  draft !== "" && Number(draft) !== product.stock;
+                const marginPct =
+                  product.price > 0
+                    ? Math.round(
+                        ((product.price - (product.costPrice || 0)) /
+                          product.price) *
+                          100
+                      )
+                    : 0;
+
+                return (
+                  <div key={product.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md border border-line bg-canvas">
+                          {product.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={product.image}
+                              alt={product.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center">
+                              <Coffee className="h-4 w-4 text-fg-muted" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-fg">
+                            {product.name}
+                          </p>
+                          <p className="text-xs text-fg-muted">
+                            {product.category.name}
+                          </p>
+                          <p className="mt-0.5 font-mono text-xs text-fg">
+                            {formatIDR(product.price)}{" "}
+                            <span className="text-[11px] text-emerald-400">
+                              (Margin {marginPct}%)
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditProduct(product)}
+                          className="rounded-md border border-line bg-canvas p-2 text-fg-secondary"
+                          title="Ubah menu"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => handleDeleteProduct(product)}
+                          className="rounded-md border border-line bg-canvas p-2 text-fg-muted hover:text-rose-400"
+                          title="Hapus menu"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2.5">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={isSaving || product.stock <= 0}
+                          onClick={() =>
+                            handleQuickStockUpdate(
+                              product.id,
+                              product.stock - 1
+                            )
+                          }
+                          className="flex h-8 w-8 items-center justify-center rounded border border-line bg-canvas text-fg-secondary disabled:opacity-40"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft}
+                          onChange={(e) =>
+                            setStockDrafts((prev) => ({
+                              ...prev,
+                              [product.id]: e.target.value,
+                            }))
+                          }
+                          className={`h-8 w-14 rounded border bg-canvas px-2 text-center font-mono text-xs font-medium ${
+                            product.stock < 5
+                              ? "border-amber-500/45 text-amber-400"
+                              : "border-line text-fg"
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() =>
+                            handleQuickStockUpdate(
+                              product.id,
+                              product.stock + 1
+                            )
+                          }
+                          className="flex h-8 w-8 items-center justify-center rounded border border-line bg-canvas text-fg-secondary disabled:opacity-40"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() =>
+                            handleQuickStockUpdate(
+                              product.id,
+                              product.stock + 5
+                            )
+                          }
+                          className="h-8 rounded border border-line bg-surface-elevated px-2 font-mono text-xs text-fg-secondary"
+                        >
+                          +5
+                        </button>
+                        {draftChanged && (
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() =>
+                              handleQuickStockUpdate(product.id, Number(draft))
+                            }
+                            className="flex h-8 w-8 items-center justify-center rounded bg-emerald-500 text-canvas"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => handleToggleAvailability(product)}
+                        className="inline-flex items-center gap-2 rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-fg-secondary"
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            product.isAvailable
+                              ? "bg-emerald-400"
+                              : "bg-rose-400"
+                          }`}
+                        />
+                        {product.isAvailable ? "Tersedia" : "Habis"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Product Table */}
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-canvas/50 text-xs font-medium text-fg-muted">
@@ -817,6 +1012,82 @@ export default function AdminProductsPage() {
                   placeholder="Contoh: Panas, Es, Susu Oat"
                   className="admin-input"
                 />
+              </div>
+
+              {/* Paid Add-ons Editor */}
+              <div className="space-y-2 rounded-md border border-line bg-canvas p-3 sm:col-span-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-fg">
+                      Tambahan Berbayar (Add-on / Ukuran)
+                    </p>
+                    <p className="text-[11px] text-fg-muted">
+                      Opsional — misal Extra Shot (+8000), Oat Milk (+10000),
+                      Ukuran Large (+6000)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPAddons((prev) => [...prev, { name: "", price: "5000" }])
+                    }
+                    className="admin-btn-secondary px-2.5 py-1 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Tambah Opsi</span>
+                  </button>
+                </div>
+
+                {pAddons.length > 0 && (
+                  <div className="space-y-1.5">
+                    {pAddons.map((addon, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={addon.name}
+                          onChange={(e) =>
+                            setPAddons((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, name: e.target.value } : row
+                              )
+                            )
+                          }
+                          placeholder="Nama tambahan (cth: Extra Shot)"
+                          className="admin-input py-1.5 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          step={500}
+                          value={addon.price}
+                          onChange={(e) =>
+                            setPAddons((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, price: e.target.value }
+                                  : row
+                              )
+                            )
+                          }
+                          placeholder="Rp"
+                          className="admin-input w-28 py-1.5 font-mono text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPAddons((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          className="rounded p-1.5 text-fg-muted hover:text-rose-400"
+                          title="Hapus opsi"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="sm:col-span-2">

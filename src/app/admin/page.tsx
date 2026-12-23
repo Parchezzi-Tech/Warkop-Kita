@@ -327,7 +327,80 @@ export default function AdminOverviewPage() {
               </Link>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Card View */}
+            <div className="divide-y divide-line md:hidden">
+              {data.recentOrders.length === 0 ? (
+                <div className="px-4 py-10 text-center text-sm text-fg-muted">
+                  Belum ada pesanan.{" "}
+                  <Link
+                    href="/kasir"
+                    className="font-medium text-fg underline underline-offset-4"
+                  >
+                    Buka halaman Kasir
+                  </Link>
+                  .
+                </div>
+              ) : (
+                data.recentOrders.map((order) => {
+                  const meta = ORDER_STATUS_META[order.orderStatus] || {
+                    label: order.orderStatus,
+                    dotClass: "bg-zinc-400",
+                    badgeClass: "",
+                  };
+                  const totalQty = order.items.reduce(
+                    (sum, item) => sum + item.quantity,
+                    0
+                  );
+                  return (
+                    <div key={order.id} className="space-y-2 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-medium text-fg">
+                            {order.orderCode}
+                          </p>
+                          <p className="truncate text-sm font-semibold text-fg">
+                            {order.customerName}
+                          </p>
+                          <p className="text-[11px] text-fg-muted">
+                            {ORDER_TYPE_LABELS[order.orderType] || order.orderType}
+                            {order.tableOrAddress ? ` · ${order.tableOrAddress}` : ""} ·{" "}
+                            {formatDateTime(order.createdAt)}
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-fg-secondary">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`}
+                          />
+                          {meta.label}
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-fg-muted">
+                        {totalQty} item:{" "}
+                        {order.items
+                          .map((i) => `${i.quantity}× ${i.productName}`)
+                          .join(", ")}
+                      </p>
+                      <div className="flex items-center justify-between border-t border-line/60 pt-2 text-xs">
+                        <span className="text-fg-secondary">
+                          {order.paymentStatus === "UNPAID" ? (
+                            <span className="text-amber-300">Belum Bayar</span>
+                          ) : (
+                            PAYMENT_METHOD_LABELS[order.paymentMethod] ||
+                            order.paymentMethod
+                          )}
+                        </span>
+                        <span className="font-mono text-sm font-semibold text-fg">
+                          {formatIDR(order.totalAmount)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-line bg-canvas/50 text-xs font-medium text-fg-muted">

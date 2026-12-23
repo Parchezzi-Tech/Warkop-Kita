@@ -277,7 +277,7 @@ export function TopProductsBarChart({ data }: { data: TopProductBar[] }) {
   const top6 = data.slice(0, 6).map((item) => ({
     ...item,
     shortName:
-      item.name.length > 20 ? `${item.name.slice(0, 20)}…` : item.name,
+      item.name.length > 15 ? `${item.name.slice(0, 15)}…` : item.name,
   }));
 
   if (top6.length === 0) {
@@ -294,7 +294,7 @@ export function TopProductsBarChart({ data }: { data: TopProductBar[] }) {
         <BarChart
           data={top6}
           layout="vertical"
-          margin={{ top: 4, right: 20, left: 8, bottom: 4 }}
+          margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
         >
           <CartesianGrid
             strokeDasharray="2 4"
@@ -316,7 +316,7 @@ export function TopProductsBarChart({ data }: { data: TopProductBar[] }) {
             tick={{ fill: "#D1D5DB", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
-            width={148}
+            width={112}
           />
           <Tooltip content={<ProductTooltip />} />
           <Bar

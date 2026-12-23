@@ -10,6 +10,7 @@ const ALLOWED_TYPES: Record<string, string> = {
 };
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_INLINE_BYTES = 1.5 * 1024 * 1024; // 1.5 MB fallback when no Storage bucket on Vercel
 
 export async function POST(request: Request) {
   try {
@@ -52,12 +53,69 @@ export async function POST(request: Request) {
       .toString(36)
       .slice(2, 6)}${ext}`;
 
+    // 1. Supabase Storage (Recommended for Production on Vercel)
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const bucket = process.env.SUPABASE_STORAGE_BUCKET || "warkop-uploads";
+
+    if (supabaseUrl && supabaseServiceKey) {
+      const uploadRes = await fetch(
+        `${supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${encodeURIComponent(fileName)}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${supabaseServiceKey}`,
+            apikey: supabaseServiceKey,
+            "Content-Type": file.type,
+            "x-upsert": "true",
+          },
+          body: buffer,
+        }
+      );
+
+      if (!uploadRes.ok) {
+        const errText = await uploadRes.text();
+        console.error("[Supabase Storage Upload] Error:", errText);
+        return NextResponse.json(
+          {
+            error: `Gagal upload ke Supabase Storage (pastikan bucket "${bucket}" sudah dibuat & bersifat Public).`,
+          },
+          { status: 500 }
+        );
+      }
+
+      const publicUrl = `${supabaseUrl}/storage/v1/object/public/${encodeURIComponent(bucket)}/${encodeURIComponent(fileName)}`;
+      return NextResponse.json(
+        { url: publicUrl, fileName, storage: "supabase" },
+        { status: 201 }
+      );
+    }
+
+    // 2. Vercel Serverless Fallback (filesystem is read-only on Vercel)
+    if (process.env.VERCEL === "1") {
+      if (file.size > MAX_INLINE_BYTES) {
+        return NextResponse.json(
+          {
+            error:
+              "Tanpa Supabase Storage bucket, ukuran gambar di Vercel dibatasi 1,5 MB. Aktifkan SUPABASE_SERVICE_ROLE_KEY untuk upload hingga 5 MB.",
+          },
+          { status: 400 }
+        );
+      }
+      const dataUrl = `data:${file.type};base64,${buffer.toString("base64")}`;
+      return NextResponse.json(
+        { url: dataUrl, fileName, storage: "inline" },
+        { status: 201 }
+      );
+    }
+
+    // 3. Local Development Filesystem
     const uploadDir = path.join(process.cwd(), "public", "uploads");
     await mkdir(uploadDir, { recursive: true });
     await writeFile(path.join(uploadDir, fileName), buffer);
 
     return NextResponse.json(
-      { url: `/uploads/${fileName}`, fileName },
+      { url: `/uploads/${fileName}`, fileName, storage: "local" },
       { status: 201 }
     );
   } catch (error) {

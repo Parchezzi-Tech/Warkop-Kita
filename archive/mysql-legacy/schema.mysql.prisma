@@ -1,0 +1,337 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OWNER
+  CASHIER
+  BARISTA
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+}
+
+enum OrderSource {
+  POS
+  ONLINE
+}
+
+enum PaymentMethod {
+  CASH
+  QRIS
+  TRANSFER
+  SPLIT
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum DiscountType {
+  NONE
+  FIXED
+  PERCENT
+}
+
+enum ExpenseSource {
+  CASH_DRAWER
+  TRANSFER
+}
+
+enum ContactMessageStatus {
+  UNREAD
+  REPLIED
+  ARCHIVED
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          UserRole       @default(ADMIN)
+  isActive      Boolean        @default(true)
+  orders        Order[]        @relation("CashierOrders")
+  expenses      Expense[]      @relation("ExpenseRecorder")
+  shiftClosings ShiftClosing[] @relation("ShiftCloser")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("users")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?   @db.Text
+  sortOrder   Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("categories")
+}
+
+model Product {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  description String?      @db.Text
+  price       Int
+  costPrice   Int          @default(0)
+  stock       Int          @default(0)
+  image       String?      @db.Text
+  variants    Json?
+  addons      Json?
+  isAvailable Boolean      @default(true)
+  categoryId  String
+  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems  OrderItem[]
+  bundleItems BundleItem[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([categoryId])
+  @@index([isAvailable, stock])
+  @@map("products")
+}
+
+model Order {
+  id             String        @id @default(cuid())
+  orderCode      String        @unique
+  customerName   String
+  customerId     String?
+  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  tableOrAddress String?
+  orderType      OrderType     @default(DINE_IN)
+  source         OrderSource   @default(POS)
+  subtotalAmount Int           @default(0)
+  discountType   DiscountType  @default(NONE)
+  discountValue  Int           @default(0)
+  discountAmount Int           @default(0)
+  promoName      String?
+  totalAmount    Int
+  paymentMethod  PaymentMethod @default(CASH)
+  cashReceived   Int           @default(0)
+  changeAmount   Int           @default(0)
+  cashAmount     Int           @default(0)
+  nonCashAmount  Int           @default(0)
+  nonCashMethod  String?
+  stampsEarned   Int           @default(0)
+  stampsRedeemed Int           @default(0)
+  paymentStatus  PaymentStatus @default(PAID)
+  orderStatus    OrderStatus   @default(PENDING)
+  notes          String?       @db.Text
+  cashierId      String?
+  cashier        User?         @relation("CashierOrders", fields: [cashierId], references: [id], onDelete: SetNull)
+  items          OrderItem[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([orderStatus])
+  @@index([paymentStatus])
+  @@index([customerId])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  bundleId    String?
+  bundle      Bundle?  @relation(fields: [bundleId], references: [id], onDelete: SetNull)
+  productName String
+  variant     String?
+  addons      Json?
+  quantity    Int
+  unitPrice   Int
+  unitCost    Int      @default(0)
+  subtotal    Int
+  notes       String?  @db.Text
+
+  @@index([orderId])
+  @@index([productId])
+  @@index([bundleId])
+  @@map("order_items")
+}
+
+model Expense {
+  id           String        @id @default(cuid())
+  title        String
+  amount       Int
+  source       ExpenseSource @default(CASH_DRAWER)
+  notes        String?       @db.Text
+  recordedById String?
+  recordedBy   User?         @relation("ExpenseRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+
+  @@index([createdAt])
+  @@map("expenses")
+}
+
+model ShiftClosing {
+  id            String   @id @default(cuid())
+  openingCash   Int      @default(0)
+  cashSales     Int      @default(0)
+  qrisSales     Int      @default(0)
+  transferSales Int      @default(0)
+  totalSales    Int      @default(0)
+  totalDiscount Int      @default(0)
+  cashExpenses  Int      @default(0)
+  otherExpenses Int      @default(0)
+  expectedCash  Int      @default(0)
+  actualCash    Int      @default(0)
+  difference    Int      @default(0)
+  ordersCount   Int      @default(0)
+  notes         String?  @db.Text
+  closedById    String?
+  closedBy      User?    @relation("ShiftCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  periodStart   DateTime
+  closedAt      DateTime @default(now())
+
+  @@index([closedAt])
+  @@map("shift_closings")
+}
+
+model StoreSetting {
+  id              String   @id @default("default")
+  storeName       String   @default("Warkop Kita")
+  tagline         String   @default("Kopi & Ruang Kumpul")
+  heroEyebrow     String   @default("Selamat Datang di Warkop Kita")
+  heroTitle       String   @default("Kopi hangat, suasana nyaman,")
+  heroHighlight   String   @default("selalu siap melayani.")
+  heroDescription String?  @db.Text
+  heroImageUrl    String?  @db.Text
+  splineSceneUrl  String?  @db.Text
+  aboutTitle      String   @default("Sederhana, hangat, dan selalu konsisten.")
+  aboutSubtitle   String?  @db.Text
+  highlightsJson  Json?
+  footerTagline   String?  @db.Text
+  address         String   @db.Text
+  openingHours    String   @default("Setiap Hari, 07:00 – 22:00 WIB")
+  phone           String   @default("+62 812-3456-7890")
+  whatsappNumber  String   @default("6281234567890")
+  ownerWhatsApp   String?
+  email           String   @default("halo@warkopkita.com")
+  mapsUrl         String?  @db.Text
+  latitude        Float?
+  longitude       Float?
+  updatedAt       DateTime @updatedAt
+
+  @@map("store_settings")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityId   String?
+  summary    String   @db.Text
+  metadata   Json?
+  actorId    String?
+  actorName  String   @default("Sistem")
+  createdAt  DateTime @default(now())
+
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model ContactMessage {
+  id         String               @id @default(cuid())
+  name       String
+  contact    String
+  topic      String
+  message    String               @db.Text
+  status     ContactMessageStatus @default(UNREAD)
+  replyNotes String?              @db.Text
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  phone       String   @unique
+  name        String
+  stamps      Int      @default(0)
+  totalVisits Int      @default(0)
+  totalSpent  Int      @default(0)
+  freeRedeems Int      @default(0)
+  notes       String?  @db.Text
+  orders      Order[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([name])
+  @@map("customers")
+}
+
+model Bundle {
+  id          String       @id @default(cuid())
+  name        String
+  description String?      @db.Text
+  price       Int
+  isActive    Boolean      @default(true)
+  items       BundleItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("bundles")
+}
+
+model BundleItem {
+  id        String  @id @default(cuid())
+  bundleId  String
+  bundle    Bundle  @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int     @default(1)
+
+  @@index([bundleId])
+  @@index([productId])
+  @@map("bundle_items")
+}
+
+model Promo {
+  id            String       @id @default(cuid())
+  name          String
+  description   String?      @db.Text
+  discountType  DiscountType @default(PERCENT)
+  discountValue Int          @default(10)
+  startTime     String       @default("07:00")
+  endTime       String       @default("11:00")
+  daysOfWeek    String       @default("0,1,2,3,4,5,6")
+  minOrder      Int          @default(0)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@map("promos")
+}

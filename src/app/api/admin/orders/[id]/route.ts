@@ -67,7 +67,7 @@ export async function PATCH(
 
       if (!existing) return null;
 
-      // Kembalikan stok otomatis jika pesanan dibatalkan
+      // Kembalikan stok otomatis jika pesanan dibatalkan (termasuk isi paket)
       if (
         parsed.data.orderStatus === "CANCELLED" &&
         existing.orderStatus !== "CANCELLED"
@@ -78,6 +78,19 @@ export async function PATCH(
               where: { id: item.productId },
               data: { stock: { increment: item.quantity } },
             });
+          } else if (item.bundleId) {
+            const bundle = await tx.bundle.findUnique({
+              where: { id: item.bundleId },
+              include: { items: true },
+            });
+            if (bundle) {
+              for (const bi of bundle.items) {
+                await tx.product.updateMany({
+                  where: { id: bi.productId },
+                  data: { stock: { increment: bi.quantity * item.quantity } },
+                });
+              }
+            }
           }
         }
         auditEvents.push({
@@ -161,13 +174,60 @@ export async function PATCH(
         parsed.data.paymentStatus === "PAID" &&
         existing.paymentStatus !== "PAID"
       ) {
-        const method =
-          PAYMENT_METHOD_LABELS[
-            parsed.data.paymentMethod ?? existing.paymentMethod
-          ] || existing.paymentMethod;
+        const payMethod = parsed.data.paymentMethod ?? existing.paymentMethod;
+        if (payMethod === "CASH") {
+          const received =
+            parsed.data.cashReceived && parsed.data.cashReceived >= computedTotal
+              ? parsed.data.cashReceived
+              : computedTotal;
+          data.cashAmount = computedTotal;
+          data.nonCashAmount = 0;
+          data.nonCashMethod = null;
+          data.cashReceived = received;
+          data.changeAmount = Math.max(0, received - computedTotal);
+        } else if (payMethod === "SPLIT") {
+          const cAmt = Math.min(
+            Math.max(parsed.data.cashAmount ?? 0, 0),
+            computedTotal
+          );
+          const ncAmt = Math.max(0, computedTotal - cAmt);
+          const received =
+            parsed.data.cashReceived && parsed.data.cashReceived >= cAmt
+              ? parsed.data.cashReceived
+              : cAmt;
+          data.cashAmount = cAmt;
+          data.nonCashAmount = ncAmt;
+          data.nonCashMethod = parsed.data.nonCashMethod || "QRIS";
+          data.cashReceived = received;
+          data.changeAmount = Math.max(0, received - cAmt);
+        } else {
+          data.cashAmount = 0;
+          data.nonCashAmount = computedTotal;
+          data.nonCashMethod = payMethod;
+          data.cashReceived = 0;
+          data.changeAmount = 0;
+        }
+
+        if (existing.customerId && existing.stampsEarned === 0) {
+          const earn = existing.stampsRedeemed > 0 ? 0 : 1;
+          data.stampsEarned = earn;
+          await tx.customer.update({
+            where: { id: existing.customerId },
+            data: {
+              ...(earn > 0 ? { stamps: { increment: earn } } : {}),
+              totalVisits: { increment: 1 },
+              totalSpent: { increment: computedTotal },
+            },
+          });
+        }
+
+        const methodLabel =
+          payMethod === "SPLIT"
+            ? `Campuran (Tunai ${formatIDR(Number(data.cashAmount))} + ${data.nonCashMethod} ${formatIDR(Number(data.nonCashAmount))})`
+            : PAYMENT_METHOD_LABELS[payMethod] || payMethod;
         auditEvents.push({
           action: "ORDER_PAID",
-          summary: `Pelunasan tagihan ${existing.orderCode} (${existing.customerName}) sebesar ${formatIDR(computedTotal)} via ${method}`,
+          summary: `Pelunasan tagihan ${existing.orderCode} (${existing.customerName}) sebesar ${formatIDR(computedTotal)} via ${methodLabel}`,
         });
       }
 
@@ -176,6 +236,7 @@ export async function PATCH(
         data,
         include: {
           cashier: { select: { id: true, name: true } },
+          customer: { select: { id: true, name: true, phone: true, stamps: true } },
           items: { orderBy: { id: "asc" } },
         },
       });

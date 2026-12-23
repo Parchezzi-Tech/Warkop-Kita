@@ -306,11 +306,11 @@ export default function AdminReportsPage() {
                             />
                           </div>
                         </div>
-                        <div className="ml-8 flex items-center gap-4 sm:ml-0">
+                        <div className="ml-8 flex items-center justify-between gap-4 sm:ml-0 sm:justify-end">
                           <span className="font-mono text-xs text-fg-secondary">
                             {item.quantity} terjual
                           </span>
-                          <div className="w-32 text-right">
+                          <div className="text-right sm:w-32">
                             <p className="font-mono text-sm font-semibold text-fg">
                               {formatIDR(item.revenue)}
                             </p>

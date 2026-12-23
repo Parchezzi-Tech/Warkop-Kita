@@ -30,6 +30,9 @@ async function computeCurrentShiftSummary() {
         totalAmount: true,
         discountAmount: true,
         paymentMethod: true,
+        cashAmount: true,
+        nonCashAmount: true,
+        nonCashMethod: true,
       },
     }),
     prisma.order.count({
@@ -50,9 +53,17 @@ async function computeCurrentShiftSummary() {
   let totalDiscount = 0;
 
   for (const o of paidOrders) {
-    if (o.paymentMethod === "CASH") cashSales += o.totalAmount;
-    else if (o.paymentMethod === "QRIS") qrisSales += o.totalAmount;
-    else transferSales += o.totalAmount;
+    if (o.paymentMethod === "CASH") {
+      cashSales += o.totalAmount;
+    } else if (o.paymentMethod === "QRIS") {
+      qrisSales += o.totalAmount;
+    } else if (o.paymentMethod === "SPLIT") {
+      cashSales += o.cashAmount;
+      if (o.nonCashMethod === "TRANSFER") transferSales += o.nonCashAmount;
+      else qrisSales += o.nonCashAmount;
+    } else {
+      transferSales += o.totalAmount;
+    }
     totalDiscount += o.discountAmount;
   }
 
@@ -81,16 +92,26 @@ async function computeCurrentShiftSummary() {
 
 export async function GET() {
   try {
-    const [current, history] = await Promise.all([
+    const [current, history, storeSetting] = await Promise.all([
       computeCurrentShiftSummary(),
       prisma.shiftClosing.findMany({
         include: { closedBy: { select: { id: true, name: true } } },
         orderBy: { closedAt: "desc" },
         take: 25,
       }),
+      prisma.storeSetting.findUnique({
+        where: { id: "default" },
+        select: { storeName: true, ownerWhatsApp: true, whatsappNumber: true },
+      }),
     ]);
 
-    return NextResponse.json({ current, history });
+    return NextResponse.json({
+      current,
+      history,
+      ownerWhatsApp:
+        storeSetting?.ownerWhatsApp || storeSetting?.whatsappNumber || "",
+      storeName: storeSetting?.storeName || "Warkop Kita",
+    });
   } catch (error) {
     console.error("[GET /api/admin/closing] Error:", error);
     return NextResponse.json(

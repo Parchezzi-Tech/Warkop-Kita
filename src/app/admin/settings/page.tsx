@@ -28,6 +28,7 @@ export default function AdminSettingsPage() {
   const [openingHours, setOpeningHours] = useState("");
   const [phone, setPhone] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [ownerWhatsApp, setOwnerWhatsApp] = useState("");
   const [email, setEmail] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
   const [latitude, setLatitude] = useState("");
@@ -45,6 +46,7 @@ export default function AdminSettingsPage() {
         setOpeningHours(s.openingHours || "");
         setPhone(s.phone || "");
         setWhatsappNumber(s.whatsappNumber || "");
+        setOwnerWhatsApp(s.ownerWhatsApp || "");
         setEmail(s.email || "");
         setMapsUrl(s.mapsUrl || "");
         setLatitude(
@@ -129,6 +131,7 @@ export default function AdminSettingsPage() {
           openingHours,
           phone,
           whatsappNumber,
+          ownerWhatsApp: ownerWhatsApp.trim() || null,
           email,
           mapsUrl: mapsUrl.trim() || null,
           latitude: latitude.trim() === "" ? null : Number(latitude),
@@ -330,7 +333,7 @@ export default function AdminSettingsPage() {
 
               <div>
                 <label className="mb-1 block text-xs text-fg-secondary">
-                  Nomor WhatsApp (awalan 62) *
+                  Nomor WhatsApp Publik (awalan 62) *
                 </label>
                 <input
                   type="text"
@@ -342,7 +345,20 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
+                <label className="mb-1 block text-xs text-fg-secondary">
+                  WhatsApp Pemilik (Laporan Tutup Kasir)
+                </label>
+                <input
+                  type="text"
+                  value={ownerWhatsApp}
+                  onChange={(e) => setOwnerWhatsApp(e.target.value)}
+                  placeholder="Kosongkan jika sama dengan WA Publik"
+                  className="admin-input font-mono"
+                />
+              </div>
+
+              <div>
                 <label className="mb-1 block text-xs text-fg-secondary">
                   Email Kontak *
                 </label>
@@ -397,7 +413,7 @@ export default function AdminSettingsPage() {
               </a>
             </div>
 
-            <div className="h-[380px] w-full bg-canvas">
+            <div className="h-[260px] w-full bg-canvas sm:h-[380px]">
               <iframe
                 key={embedUrl}
                 src={embedUrl}

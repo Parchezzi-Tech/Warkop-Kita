@@ -132,7 +132,11 @@ export async function GET(request: Request) {
       if (o.paymentStatus === "UNPAID") unpaidAmount += o.totalAmount;
       else if (o.paymentMethod === "CASH") cashSales += o.totalAmount;
       else if (o.paymentMethod === "QRIS") qrisSales += o.totalAmount;
-      else transferSales += o.totalAmount;
+      else if (o.paymentMethod === "SPLIT") {
+        cashSales += o.cashAmount;
+        if (o.nonCashMethod === "TRANSFER") transferSales += o.nonCashAmount;
+        else qrisSales += o.nonCashAmount;
+      } else transferSales += o.totalAmount;
 
       for (const item of o.items) {
         const itemCost = (item.unitCost || 0) * item.quantity;

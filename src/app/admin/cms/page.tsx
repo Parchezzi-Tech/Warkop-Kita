@@ -445,7 +445,7 @@ export default function AdminCmsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="admin-btn-primary px-6 py-2.5"
+              className="admin-btn-primary w-full px-6 py-2.5 sm:w-auto"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

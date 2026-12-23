@@ -134,7 +134,37 @@ export default function AdminBusinessActivityPage() {
         </div>
       ) : (
         <div className="admin-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Timeline Feed */}
+          <div className="divide-y divide-line md:hidden">
+            {logs.map((log) => {
+              const meta = AUDIT_ACTION_META[log.action] || {
+                label: "Aktivitas Warung",
+                dotClass: "bg-zinc-400",
+              };
+              return (
+                <div key={log.id} className="space-y-1.5 p-4 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-fg">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`}
+                      />
+                      {meta.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-fg-muted">
+                      {formatDateTime(log.createdAt)}
+                    </span>
+                  </div>
+                  <p className="text-fg-secondary">{log.summary}</p>
+                  <p className="text-[11px] text-fg-muted">
+                    Petugas: <span className="text-fg-secondary">{log.actorName}</span>
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-canvas/50 text-xs font-medium text-fg-muted">

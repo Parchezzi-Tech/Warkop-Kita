@@ -258,7 +258,7 @@ export default function AdminOrdersPage() {
                   <div>
                     <div className="flex items-start justify-between gap-2 border-b border-line pb-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-semibold text-fg">
                             {order.orderCode}
                           </span>
@@ -344,7 +344,7 @@ export default function AdminOrdersPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {order.orderStatus === "PENDING" && (
                         <button
                           type="button"

@@ -2,10 +2,29 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createAdminSessionCookie, verifyPassword } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validators";
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rate = checkRateLimit({
+      key: `login:${ip}`,
+      limit: 15,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: `Terlalu banyak percobaan masuk. Coba lagi dalam ${rate.retryAfterSec} detik.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSec) },
+        }
+      );
+    }
+
     const body = await request.json();
     const parsed = loginSchema.safeParse(body);
 
@@ -52,6 +71,7 @@ export async function POST(request: Request) {
       entityType: "User",
       entityId: user.id,
       summary: `Berhasil masuk ke sistem (${user.email} · ${user.role})`,
+      metadata: { email: user.email, role: user.role, ip },
       actorNameOverride: user.name,
     });
 
@@ -68,7 +88,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Gagal memproses login. Pastikan koneksi database MySQL aktif.",
+          "Gagal memproses login. Pastikan koneksi database PostgreSQL aktif.",
       },
       { status: 500 }
     );

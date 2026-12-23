@@ -19,6 +19,16 @@ const updateSettingSchema = z.object({
     .min(8, "Nomor WhatsApp minimal 8 digit")
     .max(25)
     .transform((v) => v.replace(/[^0-9]/g, "")),
+  ownerWhatsApp: z
+    .string()
+    .trim()
+    .max(25)
+    .optional()
+    .nullable()
+    .transform((v) => {
+      const cleaned = (v || "").replace(/[^0-9]/g, "");
+      return cleaned.length >= 8 ? cleaned : null;
+    }),
   email: z.string().trim().email("Format email tidak valid"),
   mapsUrl: z
     .string()
@@ -48,15 +58,6 @@ export async function GET() {
         data: DEFAULT_STORE_SETTING,
       });
     }
-
-    const session = await getAdminSession();
-    await recordAuditLog({
-      action: "SETTINGS_UPDATED",
-      entityType: "StoreSetting",
-      entityId: "default",
-      summary: `Memperbarui lokasi Google Maps & info kontak (${setting.address})`,
-      session,
-    });
 
     return NextResponse.json({ setting });
   } catch (error) {
@@ -97,6 +98,7 @@ export async function PATCH(request: Request) {
         openingHours: parsed.data.openingHours,
         phone: parsed.data.phone,
         whatsappNumber: parsed.data.whatsappNumber,
+        ownerWhatsApp: parsed.data.ownerWhatsApp ?? null,
         email: parsed.data.email,
         mapsUrl: parsed.data.mapsUrl ?? null,
         latitude,
@@ -109,6 +111,7 @@ export async function PATCH(request: Request) {
         openingHours: parsed.data.openingHours,
         phone: parsed.data.phone,
         whatsappNumber: parsed.data.whatsappNumber,
+        ownerWhatsApp: parsed.data.ownerWhatsApp ?? null,
         email: parsed.data.email,
         mapsUrl: parsed.data.mapsUrl ?? null,
         latitude,

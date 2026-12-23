@@ -78,6 +78,7 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "Tunai",
   QRIS: "QRIS",
   TRANSFER: "Transfer",
+  SPLIT: "Campuran",
 };
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {

@@ -19,8 +19,8 @@ export async function GET(request: Request) {
         ...(search
           ? {
               OR: [
-                { name: { contains: search } },
-                { description: { contains: search } },
+                { name: { contains: search, mode: "insensitive" } },
+                { description: { contains: search, mode: "insensitive" } },
               ],
             }
           : {}),
@@ -83,6 +83,7 @@ export async function POST(request: Request) {
         stock: parsed.data.stock,
         image: parsed.data.image ?? null,
         variants: parsed.data.variants,
+        addons: parsed.data.addons,
         isAvailable: parsed.data.isAvailable,
         categoryId: parsed.data.categoryId,
       },

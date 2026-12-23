@@ -186,7 +186,57 @@ export default function AdminSystemLogsPage() {
         </div>
       ) : (
         <div className="admin-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Technical Log Feed */}
+          <div className="divide-y divide-line md:hidden">
+            {filteredLogs.map((log) => {
+              const meta = AUDIT_ACTION_META[log.action];
+              const hasMetadata =
+                log.metadata && Object.keys(log.metadata).length > 0;
+              const isExpanded = !!expandedIds[log.id];
+
+              return (
+                <div key={log.id} className="space-y-2 p-3.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-elevated px-2 py-0.5 font-mono text-[11px] text-fg">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${meta?.dotClass || "bg-zinc-400"}`}
+                      />
+                      {log.action}
+                    </span>
+                    <span className="font-mono text-[10px] text-fg-muted">
+                      {formatIsoTimestamp(log.createdAt)}
+                    </span>
+                  </div>
+                  <p className="text-fg-secondary">{log.summary}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-mono text-fg-muted">
+                      {log.entityType}
+                      {log.entityId ? `#${log.entityId.slice(0, 8)}` : ""} ·{" "}
+                      {log.actorName}
+                    </span>
+                    {hasMetadata && (
+                      <button
+                        type="button"
+                        onClick={() => togglePayload(log.id)}
+                        className="inline-flex items-center gap-1 rounded border border-line bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-fg-secondary"
+                      >
+                        <Code2 className="h-3 w-3" />
+                        <span>JSON</span>
+                      </button>
+                    )}
+                  </div>
+                  {hasMetadata && isExpanded && (
+                    <pre className="overflow-x-auto rounded-md border border-line bg-canvas p-2.5 font-mono text-[10px] leading-relaxed text-emerald-300/90">
+                      {JSON.stringify(log.metadata, null, 2)}
+                    </pre>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Technical Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-line bg-canvas/60 font-mono text-[11px] font-medium uppercase tracking-wider text-fg-muted">

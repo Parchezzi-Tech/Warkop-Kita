@@ -1,9 +1,16 @@
 "use client";
 
-import React, { Component, useCallback, useMemo, useState } from "react";
+import React, {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import dynamic from "next/dynamic";
 import type { Application } from "@splinetool/runtime";
-import { Hand, Lock } from "lucide-react";
+import { Box, Hand, Lock } from "lucide-react";
 
 const Spline = dynamic(() => import("@splinetool/react-spline"), {
   ssr: false,
@@ -62,6 +69,11 @@ function isPlaceholderUrl(url: string): boolean {
   );
 }
 
+interface NetworkInfoLike {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
 export default function CoffeeScene({
   sceneUrl,
   fallbackImageUrl,
@@ -69,6 +81,7 @@ export default function CoffeeScene({
   allowInteractionToggle = true,
   onSceneReady,
 }: CoffeeSceneProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const resolvedUrl = useMemo(() => {
     const custom = sceneUrl?.trim();
     if (custom) return custom;
@@ -80,9 +93,46 @@ export default function CoffeeScene({
     [resolvedUrl]
   );
 
+  const [inViewport, setInViewport] = useState(false);
+  const [isSlowNetwork, setIsSlowNetwork] = useState(false);
+  const [forceLoad3D, setForceLoad3D] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [isInteractive, setIsInteractive] = useState(false);
+
+  // Detect slow connection / data-saver mode so mobile users get instant static fallback
+  useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    const nav = navigator as Navigator & { connection?: NetworkInfoLike };
+    const conn = nav.connection;
+    if (
+      conn?.saveData ||
+      conn?.effectiveType === "slow-2g" ||
+      conn?.effectiveType === "2g"
+    ) {
+      setIsSlowNetwork(true);
+    }
+  }, []);
+
+  // Lazy-mount Spline only when the hero enters viewport
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "150px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const handleLoad = useCallback(
     (splineApp: Application) => {
@@ -97,15 +147,19 @@ export default function CoffeeScene({
     setIsLoaded(true);
   }, []);
 
-  const showFallback = isPlaceholder || hasError;
+  const deferForSlowNet = isSlowNetwork && !forceLoad3D;
+  const shouldRenderSpline =
+    !isPlaceholder && !hasError && !deferForSlowNet && inViewport;
+  const showFallback = isPlaceholder || hasError || deferForSlowNet;
 
   return (
     <div
+      ref={containerRef}
       className={`relative w-full h-full min-h-[380px] sm:min-h-[480px] lg:min-h-[560px] overflow-hidden select-none bg-[#111214] text-fg ${className}`}
       aria-label="Tampilan Visual Kopi Warkop Kita"
     >
-      {/* Spline 3D Canvas Layer */}
-      {!showFallback ? (
+      {/* Spline 3D Canvas Layer (Lazy-Mounted) */}
+      {shouldRenderSpline && (
         <SplineErrorBoundary onError={handleError}>
           <div
             className={`absolute inset-0 h-full w-full transition-opacity duration-500 ease-out ${
@@ -124,8 +178,10 @@ export default function CoffeeScene({
             />
           </div>
         </SplineErrorBoundary>
-      ) : (
-        /* Clean editorial coffee photography when no 3D scene URL is configured */
+      )}
+
+      {/* Editorial static photography fallback (shown while loading, on slow network, or when no 3D URL) */}
+      {(showFallback || !isLoaded) && (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-end">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -134,6 +190,7 @@ export default function CoffeeScene({
               "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1400&q=85"
             }
             alt="Seduhan Kopi Warkop Kita"
+            loading="eager"
             className="absolute inset-0 h-full w-full object-cover opacity-70"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#111214] via-[#111214]/25 to-transparent" />
@@ -153,20 +210,34 @@ export default function CoffeeScene({
         </div>
       )}
 
-      {/* Minimal monochrome loading indicator */}
-      {!showFallback && !isLoaded && (
+      {/* Manual 3D load button when deferred on slow mobile connections */}
+      {!isPlaceholder && !hasError && deferForSlowNet && (
+        <div className="pointer-events-auto absolute bottom-5 right-5 z-30">
+          <button
+            type="button"
+            onClick={() => setForceLoad3D(true)}
+            className="inline-flex items-center gap-2 rounded-md border border-white/25 bg-[#111214]/85 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md hover:border-white/60"
+          >
+            <Box className="h-3.5 w-3.5" />
+            <span>Muat Tampilan 3D</span>
+          </button>
+        </div>
+      )}
+
+      {/* Minimal loading pill when Spline is hydrating */}
+      {shouldRenderSpline && !isLoaded && (
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#111214]/90"
+          className="pointer-events-none absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#111214]/80 px-3 py-1.5 text-[11px] text-white/80 backdrop-blur-md"
         >
-          <span className="h-7 w-7 rounded-full border border-white/20 border-t-white animate-spin" />
-          <span className="mt-3 text-xs text-white/70">Memuat tampilan...</span>
+          <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin" />
+          <span>Memuat 3D...</span>
         </div>
       )}
 
       {/* Scroll-safe interaction toggle when 3D scene is active */}
-      {!showFallback && isLoaded && allowInteractionToggle && (
+      {shouldRenderSpline && isLoaded && allowInteractionToggle && (
         <div className="pointer-events-auto absolute bottom-5 right-5 z-30">
           <button
             type="button"

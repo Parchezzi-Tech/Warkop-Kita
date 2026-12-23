@@ -32,6 +32,9 @@ yarn-error.log*
 .env
 .env*.local
 
+# local archived database dumps (never commit)
+archive/mysql-legacy/local-*
+
 # vercel
 .vercel
 

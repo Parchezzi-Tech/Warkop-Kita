@@ -69,9 +69,31 @@ async function main() {
     },
   });
 
+  // 1d. Default Barista / Kitchen Account
+  const baristaEmail = "barista@warkopkita.com";
+  const baristaPasswordHash = await bcrypt.hash("Barista123!", 12);
+
+  const barista = await prisma.user.upsert({
+    where: { email: baristaEmail },
+    update: {
+      name: "Barista Warkop Kita",
+      passwordHash: baristaPasswordHash,
+      role: UserRole.BARISTA,
+      isActive: true,
+    },
+    create: {
+      name: "Barista Warkop Kita",
+      email: baristaEmail,
+      passwordHash: baristaPasswordHash,
+      role: UserRole.BARISTA,
+      isActive: true,
+    },
+  });
+
   console.log(`Admin Sistem siap: ${admin.email} (password: Admin123!)`);
   console.log(`Pemilik siap: ${owner.email} (password: Pemilik123!)`);
   console.log(`Kasir siap: ${cashier.email} (password: Kasir123!)`);
+  console.log(`Barista siap: ${barista.email} (password: Barista123!)`);
 
   // 2. Luxury Categories
   const categoryData = [
@@ -197,8 +219,17 @@ async function main() {
     },
   ];
 
+  const productMap: Record<string, string> = {};
   for (const item of products) {
-    await prisma.product.upsert({
+    const defaultAddons =
+      item.categoryId === categories["french-viennoiserie"]
+        ? [{ name: "Hangatkan + Mentega Ekstra", price: 5000 }]
+        : [
+            { name: "Extra Shot Espresso", price: 8000 },
+            { name: "Ganti Oat Milk", price: 10000 },
+            { name: "Ukuran Large", price: 6000 },
+          ];
+    const saved = await prisma.product.upsert({
       where: { slug: item.slug },
       update: {
         name: item.name,
@@ -207,14 +238,79 @@ async function main() {
         stock: item.stock,
         image: item.image,
         variants: item.variants,
+        addons: defaultAddons,
         isAvailable: item.isAvailable,
         categoryId: item.categoryId,
       },
-      create: item,
+      create: {
+        ...item,
+        costPrice: Math.round(item.price * 0.42),
+        addons: defaultAddons,
+      },
+    });
+    productMap[item.slug] = saved.id;
+  }
+
+  // 4. Sample Bundle (Paket Hemat)
+  const existingBundles = await prisma.bundle.count();
+  if (
+    existingBundles === 0 &&
+    productMap["aurelia-gold-velvet-latte"] &&
+    productMap["pain-au-chocolat-beurre-disigny"]
+  ) {
+    await prisma.bundle.create({
+      data: {
+        name: "Paket Kopi Pagi & Croissant",
+        description:
+          "1 Aurelia Gold Velvet Latte + 1 Pain au Chocolat hangat, lebih hemat Rp 16.000.",
+        price: 100000,
+        isActive: true,
+        items: {
+          create: [
+            { productId: productMap["aurelia-gold-velvet-latte"], quantity: 1 },
+            {
+              productId: productMap["pain-au-chocolat-beurre-disigny"],
+              quantity: 1,
+            },
+          ],
+        },
+      },
     });
   }
 
-  console.log(`Seeded ${products.length} luxury menu items.`);
+  // 5. Sample Promo Jam Tertentu (Happy Hour)
+  const existingPromos = await prisma.promo.count();
+  if (existingPromos === 0) {
+    await prisma.promo.create({
+      data: {
+        name: "Promo Kopi Pagi 15%",
+        description: "Diskon 15% khusus pembelian jam 07.00 – 10.30 WIB.",
+        discountType: "PERCENT",
+        discountValue: 15,
+        startTime: "07:00",
+        endTime: "10:30",
+        daysOfWeek: "0,1,2,3,4,5,6",
+        minOrder: 50000,
+        isActive: true,
+      },
+    });
+  }
+
+  // 6. Sample Loyal Customer
+  await prisma.customer.upsert({
+    where: { phone: "081234567890" },
+    update: {},
+    create: {
+      phone: "081234567890",
+      name: "Budi Santoso",
+      stamps: 9,
+      totalVisits: 9,
+      totalSpent: 540000,
+      notes: "Suka less sugar & es sedikit",
+    },
+  });
+
+  console.log(`Seeded ${products.length} menu items, sample bundle, promo & customer.`);
   console.log("Database seed completed successfully.");
 }
 

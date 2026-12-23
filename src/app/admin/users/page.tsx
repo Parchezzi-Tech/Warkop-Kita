@@ -31,7 +31,9 @@ export default function AdminUsersPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"ADMIN" | "OWNER" | "CASHIER">("CASHIER");
+  const [role, setRole] = useState<"ADMIN" | "OWNER" | "CASHIER" | "BARISTA">(
+    "CASHIER"
+  );
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -68,9 +70,7 @@ export default function AdminUsersPage() {
     setName(u.name);
     setEmail(u.email);
     setPassword("");
-    setRole(
-      u.role === "ADMIN" ? "ADMIN" : u.role === "OWNER" ? "OWNER" : "CASHIER"
-    );
+    setRole(u.role);
     setIsActive(u.isActive);
     setModalOpen(true);
   }
@@ -148,7 +148,55 @@ export default function AdminUsersPage() {
         </div>
       ) : (
         <div className="admin-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Account Cards */}
+          <div className="divide-y divide-line md:hidden">
+            {users.map((u) => (
+              <div key={u.id} className="space-y-2.5 p-4 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-fg">
+                      {u.name}
+                    </p>
+                    <p className="truncate font-mono text-fg-secondary">
+                      {u.email}
+                    </p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-fg-secondary">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        u.isActive ? "bg-emerald-400" : "bg-rose-400"
+                      }`}
+                    />
+                    {u.isActive ? "Aktif" : "Nonaktif"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-line/60 pt-2">
+                  <span className="rounded border border-line bg-canvas px-2 py-0.5 text-fg">
+                    {ROLE_LABELS[u.role] || u.role}
+                  </span>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(u)}
+                      className="rounded-md border border-line bg-canvas p-1.5 text-fg-secondary"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(u)}
+                      className="rounded-md border border-line bg-canvas p-1.5 text-fg-muted hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-canvas/50 text-xs font-medium text-fg-muted">
@@ -287,7 +335,7 @@ export default function AdminUsersPage() {
                 <DarkSelect
                   value={role}
                   onChange={(val) =>
-                    setRole(val as "ADMIN" | "OWNER" | "CASHIER")
+                    setRole(val as "ADMIN" | "OWNER" | "CASHIER" | "BARISTA")
                   }
                   options={[
                     {
@@ -295,6 +343,12 @@ export default function AdminUsersPage() {
                       label: "Kasir",
                       description:
                         "Khusus halaman Kasir, pesanan aktif & tutup shift",
+                    },
+                    {
+                      value: "BARISTA",
+                      label: "Barista / Dapur",
+                      description:
+                        "Khusus Layar Dapur (/dapur) tanpa akses omzet & keuangan",
                     },
                     {
                       value: "OWNER",

@@ -32,6 +32,7 @@ export async function POST(
     const input = parsed.data;
     const qtyByProduct = new Map<string, number>();
     for (const item of input.items) {
+      if (!item.productId) continue;
       qtyByProduct.set(
         item.productId,
         (qtyByProduct.get(item.productId) ?? 0) + item.quantity
@@ -90,22 +91,40 @@ export async function POST(
       }
 
       let addedSubtotal = 0;
-      const newItems = input.items.map((item) => {
-        const product = productMap.get(item.productId)!;
-        const subtotal = product.price * item.quantity;
-        addedSubtotal += subtotal;
-        return {
-          orderId: existing.id,
-          productId: product.id,
-          productName: product.name,
-          variant: item.variant || null,
-          quantity: item.quantity,
-          unitPrice: product.price,
-          unitCost: product.costPrice,
-          subtotal,
-          notes: item.notes || null,
-        };
-      });
+      const newItems = input.items
+        .filter((i): i is typeof i & { productId: string } => Boolean(i.productId))
+        .map((item) => {
+          const product = productMap.get(item.productId)!;
+          const dbAddons = Array.isArray(product.addons)
+            ? (product.addons as Array<{ name: string; price: number }>)
+            : [];
+          const verifiedAddons: Array<{ name: string; price: number }> = [];
+          let addonExtra = 0;
+          for (const reqAddon of item.addons || []) {
+            const match = dbAddons.find(
+              (a) => a.name.toLowerCase() === reqAddon.name.toLowerCase()
+            );
+            if (match) {
+              verifiedAddons.push({ name: match.name, price: match.price });
+              addonExtra += match.price;
+            }
+          }
+          const unitPrice = product.price + addonExtra;
+          const subtotal = unitPrice * item.quantity;
+          addedSubtotal += subtotal;
+          return {
+            orderId: existing.id,
+            productId: product.id,
+            productName: product.name,
+            variant: item.variant || null,
+            addons: verifiedAddons,
+            quantity: item.quantity,
+            unitPrice,
+            unitCost: product.costPrice,
+            subtotal,
+            notes: item.notes || null,
+          };
+        });
 
       await tx.orderItem.createMany({ data: newItems });
 

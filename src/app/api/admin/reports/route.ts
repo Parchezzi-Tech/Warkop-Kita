@@ -109,6 +109,13 @@ export async function GET(request: Request) {
         cashSales += order.totalAmount;
       } else if (order.paymentMethod === "QRIS") {
         qrisSales += order.totalAmount;
+      } else if (order.paymentMethod === "SPLIT") {
+        cashSales += order.cashAmount;
+        if (order.nonCashMethod === "TRANSFER") {
+          transferSales += order.nonCashAmount;
+        } else {
+          qrisSales += order.nonCashAmount;
+        }
       } else {
         transferSales += order.totalAmount;
       }
