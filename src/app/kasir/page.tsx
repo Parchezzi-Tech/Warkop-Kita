@@ -18,6 +18,7 @@ import {
   Loader2,
   LogOut,
   Minus,
+  MoreVertical,
   Package,
   Phone,
   Plus,
@@ -160,6 +161,7 @@ export default function DedicatedKasirPage() {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [mobilePane, setMobilePane] = useState<"MENU" | "CART">("MENU");
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   // Cart & Order Form
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -853,9 +855,9 @@ export default function DedicatedKasirPage() {
   return (
     <div className="admin-theme min-h-screen bg-canvas text-fg flex flex-col">
       {/* Dedicated Standalone Kasir Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-3 py-2.5 backdrop-blur-md sm:px-4">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
-          {/* Brand */}
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3">
+          {/* Brand — Always full & readable on mobile */}
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-fg font-serif text-lg font-medium text-canvas">
               W
@@ -870,19 +872,117 @@ export default function DedicatedKasirPage() {
             </div>
           </div>
 
-          {/* Quick Action Controls (Horizontally scrollable on narrow mobile screens) */}
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 sm:gap-2">
+          {/* Mobile Compact Utility Icons (< lg) — Main nav lives in Bottom Navbar */}
+          <div className="relative flex items-center gap-1.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((p) => !p)}
+              title="Bunyi notifikasi pesanan baru"
+              className="admin-btn-secondary p-2"
+            >
+              {soundEnabled ? (
+                <Bell className="h-4 w-4 text-fg" />
+              ) : (
+                <BellOff className="h-4 w-4 text-fg-muted" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMoreOpen((p) => !p)}
+              aria-label="Menu lainnya"
+              className="admin-btn-secondary p-2"
+            >
+              {mobileMoreOpen ? (
+                <X className="h-4 w-4 text-fg" />
+              ) : (
+                <MoreVertical className="h-4 w-4 text-fg" />
+              )}
+            </button>
+
+            {mobileMoreOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setMobileMoreOpen(false)}
+                />
+                <div className="absolute right-0 top-11 z-50 w-56 rounded-lg border border-line-strong bg-surface p-1.5 shadow-2xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleAutoPrint();
+                      setMobileMoreOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-xs font-medium text-fg hover:bg-surface-elevated"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Printer className="h-4 w-4 text-fg-muted" />
+                      <span>Cetak Otomatis</span>
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        autoPrint
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : "bg-canvas text-fg-muted"
+                      }`}
+                    >
+                      {autoPrint ? "Aktif" : "Mati"}
+                    </span>
+                  </button>
+
+                  <Link
+                    href="/dapur"
+                    onClick={() => setMobileMoreOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium text-fg hover:bg-surface-elevated"
+                  >
+                    <ChefHat className="h-4 w-4 text-fg-muted" />
+                    <span>Buka Layar Dapur</span>
+                  </Link>
+
+                  {(user?.role === "ADMIN" || user?.role === "OWNER") && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileMoreOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium text-fg hover:bg-surface-elevated"
+                    >
+                      <ArrowUpRight className="h-4 w-4 text-fg-muted" />
+                      <span>
+                        {user.role === "ADMIN"
+                          ? "Panel Admin"
+                          : "Dashboard Pemilik"}
+                      </span>
+                    </Link>
+                  )}
+
+                  <div className="my-1 border-t border-line" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMoreOpen(false);
+                      handleLogout();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Keluar Akun</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Desktop Action Controls (lg+) */}
+          <div className="hidden items-center gap-2 lg:flex">
             <button
               type="button"
               onClick={() => {
                 setDrawerTab("ACTIVE");
                 setDrawerOpen(true);
               }}
-              className="admin-btn-secondary relative shrink-0 px-2.5 py-1.5 text-xs"
+              className="admin-btn-secondary relative py-1.5 text-xs"
             >
               <ClipboardList className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Pesanan Aktif</span>
-              <span className="sm:hidden">Aktif</span>
+              <span>Pesanan Aktif</span>
               {activeOrders.length > 0 && (
                 <span className="rounded bg-fg px-1.5 py-0.5 font-mono text-[10px] font-bold text-canvas">
                   {activeOrders.length}
@@ -896,11 +996,10 @@ export default function DedicatedKasirPage() {
                 setDrawerTab("UNPAID");
                 setDrawerOpen(true);
               }}
-              className="admin-btn-secondary shrink-0 px-2.5 py-1.5 text-xs"
+              className="admin-btn-secondary py-1.5 text-xs"
             >
               <Wallet className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Belum Bayar</span>
-              <span className="sm:hidden">Meja</span>
+              <span>Belum Bayar</span>
               {unpaidOrders.length > 0 && (
                 <span className="rounded bg-amber-400 px-1.5 py-0.5 font-mono text-[10px] font-bold text-canvas">
                   {unpaidOrders.length}
@@ -914,27 +1013,27 @@ export default function DedicatedKasirPage() {
                 setDrawerTab("CASH");
                 setDrawerOpen(true);
               }}
-              className="admin-btn-secondary shrink-0 px-2.5 py-1.5 text-xs"
+              className="admin-btn-secondary py-1.5 text-xs"
               title="Pengeluaran & Tutup Shift"
             >
               <Banknote className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Kas &amp; Tutup Shift</span>
+              <span>Kas &amp; Tutup Shift</span>
             </button>
 
             <Link
               href="/dapur"
-              className="admin-btn-secondary shrink-0 px-2.5 py-1.5 text-xs"
+              className="admin-btn-secondary py-1.5 text-xs"
               title="Buka layar antrean khusus barista / dapur"
             >
               <ChefHat className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Layar Dapur</span>
+              <span>Layar Dapur</span>
             </Link>
 
             <button
               type="button"
               onClick={toggleAutoPrint}
               title="Cetak struk otomatis saat pesanan lunas disimpan"
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 autoPrint
                   ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
                   : "border-line bg-canvas text-fg-muted"
@@ -950,7 +1049,7 @@ export default function DedicatedKasirPage() {
               type="button"
               onClick={() => setSoundEnabled((p) => !p)}
               title="Bunyi notifikasi pesanan baru"
-              className="admin-btn-secondary shrink-0 p-1.5"
+              className="admin-btn-secondary p-1.5"
             >
               {soundEnabled ? (
                 <Bell className="h-4 w-4 text-fg" />
@@ -962,12 +1061,11 @@ export default function DedicatedKasirPage() {
             {(user?.role === "ADMIN" || user?.role === "OWNER") && (
               <Link
                 href="/admin"
-                className="admin-btn-secondary shrink-0 px-2.5 py-1.5 text-xs"
+                className="admin-btn-secondary py-1.5 text-xs"
               >
-                <span className="hidden sm:inline">
+                <span>
                   {user.role === "ADMIN" ? "Panel Admin" : "Dashboard Pemilik"}
                 </span>
-                <span className="sm:hidden">Admin</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             )}
@@ -976,7 +1074,7 @@ export default function DedicatedKasirPage() {
               type="button"
               onClick={handleLogout}
               title="Keluar"
-              className="shrink-0 rounded-md border border-line bg-canvas p-1.5 text-fg-muted hover:border-rose-500/40 hover:text-rose-400"
+              className="rounded-md border border-line bg-canvas p-1.5 text-fg-muted hover:border-rose-500/40 hover:text-rose-400"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -1006,7 +1104,7 @@ export default function DedicatedKasirPage() {
       )}
 
       {/* Main Dedicated Split-Screen POS Body */}
-      <main className="mx-auto w-full max-w-[1600px] flex-1 p-3 pb-24 sm:p-5 lg:pb-5">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 p-3 pb-36 sm:p-5 lg:pb-5">
         {infoBanner && (
           <div className="mb-4 flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
             <span>{infoBanner}</span>
@@ -1897,39 +1995,138 @@ export default function DedicatedKasirPage() {
         </div>
       </main>
 
-      {/* Mobile Bottom Cart / Mode Switcher Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line-strong bg-surface/95 px-3 py-2.5 backdrop-blur-md lg:hidden">
-        <div className="mx-auto flex max-w-lg items-center gap-2">
-          {mobilePane === "MENU" ? (
-            <button
-              type="button"
-              onClick={() => setMobilePane("CART")}
-              className="admin-btn-primary w-full justify-between px-4 py-2.5 text-sm"
-            >
-              <span className="flex items-center gap-2">
-                <ShoppingBag className="h-4 w-4" />
-                <span>
-                  {appendTargetOrder
-                    ? `Tambah ke Meja (${totalItems})`
-                    : `Lihat Pesanan (${totalItems} item)`}
-                </span>
+      {/* Floating Compact Cart Summary Pill (Mobile only, when cart has items in Menu view) */}
+      {mobilePane === "MENU" && totalItems > 0 && (
+        <div className="fixed inset-x-3 bottom-[70px] z-30 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobilePane("CART")}
+            className="flex w-full items-center justify-between rounded-xl bg-fg px-4 py-3 text-xs font-semibold text-canvas shadow-2xl"
+          >
+            <span className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4" />
+              <span>
+                {appendTargetOrder
+                  ? `Tambah ke Meja (${totalItems} item)`
+                  : `${totalItems} item di keranjang`}
               </span>
-              <span className="font-mono font-bold">
-                {formatIDR(appendTargetOrder ? subtotalAmount : finalTotal)}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setMobilePane("MENU")}
-              className="admin-btn-secondary w-full py-2.5 text-sm"
-            >
-              <Coffee className="h-4 w-4" />
-              <span>Kembali Pilih Menu ({products.length})</span>
-            </button>
-          )}
+            </span>
+            <span className="font-mono text-sm font-bold">
+              {formatIDR(appendTargetOrder ? subtotalAmount : finalTotal)} →
+            </span>
+          </button>
         </div>
-      </div>
+      )}
+
+      {/* Native-Style Mobile Bottom Navigation Bar (< lg) */}
+      <nav
+        aria-label="Navigasi Kasir Mobile"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line-strong bg-surface/95 backdrop-blur-md lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="grid grid-cols-5">
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerOpen(false);
+              setMobilePane("MENU");
+            }}
+            className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+              !drawerOpen && mobilePane === "MENU"
+                ? "text-fg"
+                : "text-fg-muted hover:text-fg-secondary"
+            }`}
+          >
+            <Coffee className="h-5 w-5" />
+            <span>Menu</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerOpen(false);
+              setMobilePane("CART");
+            }}
+            className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+              !drawerOpen && mobilePane === "CART"
+                ? "text-fg"
+                : "text-fg-muted hover:text-fg-secondary"
+            }`}
+          >
+            <div className="relative">
+              <ShoppingBag className="h-5 w-5" />
+              {totalItems > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-fg px-1 font-mono text-[9px] font-bold text-canvas">
+                  {totalItems}
+                </span>
+              )}
+            </div>
+            <span>Keranjang</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerTab("ACTIVE");
+              setDrawerOpen(true);
+            }}
+            className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+              drawerOpen && drawerTab === "ACTIVE"
+                ? "text-fg"
+                : "text-fg-muted hover:text-fg-secondary"
+            }`}
+          >
+            <div className="relative">
+              <ClipboardList className="h-5 w-5" />
+              {activeOrders.length > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-400 px-1 font-mono text-[9px] font-bold text-canvas">
+                  {activeOrders.length}
+                </span>
+              )}
+            </div>
+            <span>Aktif</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerTab("UNPAID");
+              setDrawerOpen(true);
+            }}
+            className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+              drawerOpen && drawerTab === "UNPAID"
+                ? "text-fg"
+                : "text-fg-muted hover:text-fg-secondary"
+            }`}
+          >
+            <div className="relative">
+              <Wallet className="h-5 w-5" />
+              {unpaidOrders.length > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[9px] font-bold text-canvas">
+                  {unpaidOrders.length}
+                </span>
+              )}
+            </div>
+            <span>Meja</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerTab("CASH");
+              setDrawerOpen(true);
+            }}
+            className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+              drawerOpen && drawerTab === "CASH"
+                ? "text-fg"
+                : "text-fg-muted hover:text-fg-secondary"
+            }`}
+          >
+            <Banknote className="h-5 w-5" />
+            <span>Kas</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Slide-Over Popup: Pesanan Aktif, Belum Bayar & Kas/Tutup Shift */}
       <KasirDrawer

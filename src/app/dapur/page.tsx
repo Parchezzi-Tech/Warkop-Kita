@@ -248,8 +248,8 @@ export default function DedicatedKitchenDisplayPage() {
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="border-b border-line bg-surface/50 px-4 py-2.5">
+      {/* Filter Bar (Desktop/Tablet only — Mobile uses Bottom Navbar) */}
+      <div className="hidden border-b border-line bg-surface/50 px-4 py-2.5 md:block">
         <div className="mx-auto flex max-w-[1600px] gap-2 overflow-x-auto">
           {[
             { k: "ALL" as const, l: "Semua Antrean", count: counts.ALL },
@@ -287,7 +287,7 @@ export default function DedicatedKitchenDisplayPage() {
       </div>
 
       {/* Main KDS Grid */}
-      <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 sm:p-5">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 p-3 pb-24 sm:p-5 md:pb-5">
         {loading ? (
           <div className="flex min-h-[380px] items-center justify-center">
             <Loader2 className="h-7 w-7 animate-spin text-fg-secondary" />
@@ -489,6 +489,47 @@ export default function DedicatedKitchenDisplayPage() {
           </div>
         )}
       </main>
+
+      {/* Mobile Bottom Navigation Bar (< md) */}
+      <nav
+        aria-label="Navigasi Layar Dapur Mobile"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line-strong bg-surface/95 backdrop-blur-md md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="grid grid-cols-4">
+          {[
+            { k: "ALL" as const, l: "Semua", count: counts.ALL, icon: ChefHat, badgeClass: "bg-fg text-canvas" },
+            { k: "PENDING" as const, l: "Masuk", count: counts.PENDING, icon: Clock, badgeClass: "bg-amber-400 text-canvas" },
+            { k: "PREPARING" as const, l: "Dibuat", count: counts.PREPARING, icon: Flame, badgeClass: "bg-sky-400 text-canvas" },
+            { k: "READY" as const, l: "Siap", count: counts.READY, icon: CheckCircle2, badgeClass: "bg-emerald-400 text-canvas" },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = statusFilter === tab.k;
+            return (
+              <button
+                key={tab.k}
+                type="button"
+                onClick={() => setStatusFilter(tab.k)}
+                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+                  active ? "text-fg" : "text-fg-muted"
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="h-5 w-5" />
+                  {tab.count > 0 && (
+                    <span
+                      className={`absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[9px] font-bold ${tab.badgeClass}`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </div>
+                <span>{tab.l}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

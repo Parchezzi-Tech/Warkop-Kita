@@ -436,22 +436,20 @@ export default function AdminShell({
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line bg-canvas/95 px-3 backdrop-blur-md sm:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line bg-canvas/95 px-4 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="shrink-0 rounded-md border border-line bg-surface p-2 text-fg-secondary lg:hidden"
-              aria-label="Buka menu"
+            <Link
+              href="/admin"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-fg font-serif text-base font-medium text-canvas lg:hidden"
             >
-              <Menu className="h-4 w-4" />
-            </button>
+              W
+            </Link>
             <div className="flex min-w-0 items-center gap-2 text-xs">
               <span className="hidden shrink-0 text-fg-muted sm:inline">
                 {breadcrumb.category}
               </span>
               <span className="hidden shrink-0 text-fg-muted sm:inline">/</span>
-              <span className="truncate text-sm font-medium text-fg">
+              <span className="truncate text-sm font-semibold text-fg lg:font-medium">
                 {breadcrumb.title}
               </span>
             </div>
@@ -470,10 +468,12 @@ export default function AdminShell({
                 <BellOff className="h-4 w-4 text-fg-muted" />
               )}
             </button>
-            <Link href="/kasir" className="admin-btn-primary px-2.5 py-1.5 text-xs sm:px-3.5">
+            <Link
+              href="/kasir"
+              className="admin-btn-primary hidden py-1.5 text-xs lg:inline-flex"
+            >
               <Receipt className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Buka Kasir</span>
-              <span className="sm:hidden">Kasir</span>
+              <span>Buka Kasir</span>
             </Link>
           </div>
         </header>
@@ -505,10 +505,88 @@ export default function AdminShell({
         )}
 
         <main className="flex-1 overflow-x-hidden">
-          <div className="mx-auto w-full max-w-[1520px] px-3 py-5 sm:px-6 sm:py-6">
+          <div className="mx-auto w-full max-w-[1520px] px-3 py-5 pb-24 sm:px-6 sm:py-6 lg:pb-6">
             {children}
           </div>
         </main>
+
+        {/* Native-Style Mobile Bottom Navigation Bar (< lg) */}
+        <nav
+          aria-label="Navigasi Dashboard Mobile"
+          className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line-strong bg-surface/95 backdrop-blur-md lg:hidden"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <div className="grid grid-cols-5">
+            <Link
+              href="/admin"
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+                pathname === "/admin"
+                  ? "text-fg"
+                  : "text-fg-muted hover:text-fg-secondary"
+              }`}
+            >
+              <Home className="h-5 w-5" />
+              <span>Beranda</span>
+            </Link>
+
+            <Link
+              href="/admin/orders"
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+                pathname.startsWith("/admin/orders")
+                  ? "text-fg"
+                  : "text-fg-muted hover:text-fg-secondary"
+              }`}
+            >
+              <div className="relative">
+                <ClipboardList className="h-5 w-5" />
+                {activeOrderCount > 0 && (
+                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-fg px-1 font-mono text-[9px] font-bold text-canvas">
+                    {activeOrderCount}
+                  </span>
+                )}
+              </div>
+              <span>Pesanan</span>
+            </Link>
+
+            <Link
+              href="/kasir"
+              className="flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-semibold text-fg"
+            >
+              <span className="flex h-7 w-10 items-center justify-center rounded-lg bg-fg text-canvas">
+                <Receipt className="h-4 w-4" />
+              </span>
+              <span>Kasir</span>
+            </Link>
+
+            <Link
+              href="/admin/reports"
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+                pathname.startsWith("/admin/reports")
+                  ? "text-fg"
+                  : "text-fg-muted hover:text-fg-secondary"
+              }`}
+            >
+              <BarChart3 className="h-5 w-5" />
+              <span>Laporan</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
+                mobileOpen ? "text-fg" : "text-fg-muted hover:text-fg-secondary"
+              }`}
+            >
+              <div className="relative">
+                <Menu className="h-5 w-5" />
+                {unreadMsgCount > 0 && (
+                  <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-amber-400" />
+                )}
+              </div>
+              <span>Menu</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );
